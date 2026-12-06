@@ -98,7 +98,7 @@ class CompareScene extends StatelessWidget {
                       size: lg,
                       foregroundColor: ink,
                       icon: const Icon(Icons.arrow_back),
-                      iconAtStart: true,
+                      iconPosition: GlassIconPosition.start,
                       onPressed: () {},
                       child: const Text('Back'),
                     ),

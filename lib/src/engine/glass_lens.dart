@@ -42,6 +42,25 @@ class GlassGlow {
   final double x, y, r, amount;
 }
 
+/// Fine-tuning that reaches the shader (engine.ts `GlassLens.tune`): each × the kit's own,
+/// except `bendCurve` (an exponent, default 1.6) and `saturation` (default 1).
+class GlassTune {
+  const GlassTune({
+    this.rim = 1,
+    this.rimWidth = 1,
+    this.fresnel = 1,
+    this.inner = 1,
+    this.reflection = 1,
+    this.caustic = 1,
+    this.mirror = 1,
+    this.bendCurve = 1.6,
+    this.bendDepth = 1,
+    this.saturation = 1,
+    this.frostEdge = 1,
+  });
+  final double rim, rimWidth, fresnel, inner, reflection, caustic, mirror, bendCurve, bendDepth, saturation, frostEdge;
+}
+
 /// One frame of one glass shape (engine.ts `GlassLens`). Lengths are logical px on screen;
 /// the origin is the canvas's top-left.
 class GlassLens {
@@ -69,6 +88,9 @@ class GlassLens {
     this.border,
     this.borderAlpha = 1,
     this.borderWidth = 1,
+    this.outline,
+    this.tune = const GlassTune(),
+    this.radial = ui.Offset.zero,
     this.refraction,
     this.mirrorHeight,
     this.lightAim = -math.pi / 2,
@@ -88,6 +110,13 @@ class GlassLens {
   final double edgeClear;
   final Rgb? border;
   final double borderAlpha, borderWidth;
+
+  /// A second flat line on the very edge (outline buttons): colour, opacity, width in px.
+  final ({Rgb color, double alpha, double width})? outline;
+  final GlassTune tune;
+
+  /// With a radial bend: the full bend each way, in px (the share of the viewport × its size).
+  final ui.Offset radial;
   final GlassRefraction? refraction;
 
   /// The glass's own height at rest, when its rim mirrors the page around it (clear glass).
@@ -109,7 +138,7 @@ class GlassLens {
 
     final r = refraction;
     final clear = r == null ? 0.0 : clamp01((1 - r.frost) / 0.4);
-    final mirror = strength * clear;
+    final mirror = strength * math.max(0.0, tune.mirror) * clear;
     final reached = mirrorHeight == null
         ? 0.0
         : clamp01(mirrorHeight! * Mirror.reach, Mirror.reachMin, math.max(Mirror.reachMin, Mirror.reachMax));
@@ -141,13 +170,13 @@ class GlassLens {
     // Droplets and blobs come in phase 1; uBlobFade's reach defaults to 0.5.
     set(UniformLayout.uBlobFade, [0, 0.5]);
 
-    set(UniformLayout.uRim, [0.55 * strength]);
-    set(UniformLayout.uCaustic, [0.08 * strength]);
-    set(UniformLayout.uInner, [0.1 * strength]);
-    set(UniformLayout.uTopRefl, [0.3 * strength]);
-    set(UniformLayout.uTopBase, [0.02 * strength]);
-    set(UniformLayout.uRimWidth, [1]);
-    set(UniformLayout.uFresnel, [0.02]);
+    set(UniformLayout.uRim, [0.55 * strength * tune.rim]);
+    set(UniformLayout.uCaustic, [0.08 * strength * tune.caustic]);
+    set(UniformLayout.uInner, [0.1 * strength * tune.inner]);
+    set(UniformLayout.uTopRefl, [0.3 * strength * tune.reflection]);
+    set(UniformLayout.uTopBase, [0.02 * strength * tune.reflection]);
+    set(UniformLayout.uRimWidth, [math.max(0.05, tune.rimWidth)]);
+    set(UniformLayout.uFresnel, [0.02 * tune.fresnel]);
     set(UniformLayout.uShadow, [shadow * strength]);
     set(UniformLayout.uShadowSoft, [shadowSoftness]);
     set(UniformLayout.uShadowOffset, [shadowOffset]);
@@ -159,9 +188,13 @@ class GlassLens {
     set(UniformLayout.uColor, [color.r, color.g, color.b]);
     final bc = border ?? color;
     set(UniformLayout.uBorder, [bc.r, bc.g, bc.b]);
-    set(UniformLayout.uBorderWidth, [border != null ? borderWidth / unit : 0]);
+    final o = outline;
+    final outlined = o != null && o.alpha > 0 ? math.max(0.0, o.width) : 0.0;
+    set(UniformLayout.uBorderWidth, [border != null ? (math.max(0.0, borderWidth) + outlined) / unit : 0]);
     set(UniformLayout.uBorderAlpha, [clamp01(borderAlpha)]);
-    set(UniformLayout.uOutline, [color.r, color.g, color.b, 0]);
+    final oc = o?.color ?? color;
+    set(UniformLayout.uOutline, [oc.r, oc.g, oc.b, outlined > 0 ? clamp01(o!.alpha) : 0]);
+    set(UniformLayout.uOutlineWidth, [outlined / unit]);
 
     set(UniformLayout.uTextured, [r != null ? 1 : 0]);
     set(UniformLayout.uRefract, [r?.refract ?? 0]);
@@ -173,10 +206,11 @@ class GlassLens {
     set(UniformLayout.uFrost, [r?.frost ?? 0]);
     set(UniformLayout.uFrostBlur, [math.max(0.0, r?.blur ?? 0) / unit]);
     set(UniformLayout.uFrostMix, [clamp01(r?.blurMix ?? 1)]);
-    set(UniformLayout.uFrostEdge, [1]);
-    set(UniformLayout.uSaturation, [1]);
-    set(UniformLayout.uBendCurve, [1.6]);
-    set(UniformLayout.uEdgeBand, [0.35]);
+    set(UniformLayout.uFrostEdge, [math.max(0.05, tune.frostEdge)]);
+    set(UniformLayout.uSaturation, [math.max(0.0, tune.saturation)]);
+    set(UniformLayout.uBendCurve, [math.max(0.05, tune.bendCurve)]);
+    set(UniformLayout.uEdgeBand, [0.35 * math.max(0.05, tune.bendDepth)]);
+    set(UniformLayout.uRadial, [radial.dx / unit, radial.dy / unit]);
     set(UniformLayout.uBezel, [
       bezel != null ? bezel.depth / unit : 0,
       bezel != null ? bezel.bend / unit : 0,
@@ -193,7 +227,7 @@ class GlassLens {
 
     set(UniformLayout.uBlobMat, [0, 0, 1.6, 0.35]);
     set(UniformLayout.uBlobLine, [0, 0, 0, 1]);
-    set(UniformLayout.uBlobLook, [color.r, color.g, color.b, 1]);
+    set(UniformLayout.uBlobLook, [color.r, color.g, color.b, math.max(0.0, tune.saturation)]);
 
     final deep = math.max(0.01, Mirror.depth) *
         math.max(1.0, math.min(math.min(hx, hy), reached > 0 ? reached : double.infinity)) /

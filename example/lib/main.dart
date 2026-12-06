@@ -371,7 +371,7 @@ class _Picture extends StatelessWidget {
                   ),
                   GlassButton(
                     size: GlassButtonSize.lg,
-                    borderRadius: 12,
+                    borderRadius: BorderRadius.circular(12),
                     tint: 0.2,
                     onPressed: () {},
                     icon: const Icon(Icons.add),

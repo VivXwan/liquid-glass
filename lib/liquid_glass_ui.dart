@@ -5,4 +5,8 @@ library;
 export 'src/engine/glass_program.dart' show GlassProgram;
 export 'src/engine/render_glass.dart' show GlassStats;
 export 'src/glass_button.dart';
+export 'src/glass_layer.dart';
+export 'src/glass_optics.dart';
 export 'src/glass_scope.dart';
+export 'src/glass_swap.dart';
+export 'src/glass_tempo.dart';

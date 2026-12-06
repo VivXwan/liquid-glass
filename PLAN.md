@@ -37,10 +37,12 @@ Each step names its source in the original (`src/components/liquid-glass/`).
 
 ### Part A: finish the engine (everything after it depends on these)
 
-1. **Restructure the engine for reuse** (`glass-layer.tsx`). Split today's `GlassButton` into a
+1. ✅ **Restructure the engine for reuse** (`glass-layer.tsx`). Split today's `GlassButton` into a
    `GlassLayer` widget that turns any child into glass: material, tint, swell, press light, droplets and
    corners. The button is then a thin wrapper, as in the original. Add `GlassTone`, so the label turns
    light or dark with the glass, and `GlassSwap`, which brings a new label in letter by letter out of a blur.
+   *Done; droplets moved to step 3, with the blobs. All of `GlassOptics` is in; keyboard press, async
+   pending and semantics are tested. The icon is now the original's size (lg: 18 px, was 17).*
 2. **Groups and neighbours** (`engine.ts` COHESION, MIRROR). Add a `GlassGroup` that knows every glass in it,
    where it is and what colour it is. It does two things:
    - rims mirror glass painted after them (closes the Clear/Save difference);
