@@ -57,6 +57,10 @@ node slide.mjs OUT.png` crops the site's with 48 px around it (`LABEL` picks ano
 example takes `PRESS_AT=96,96 DRAG=dx,0` with `DRAG_HOLD` and `LET_GO` (to confirm, `DRAG=256,0
 DRAG_HOLD=100 LET_GO=800` for pending, `2400` for success).
 
+`SCENE=slider` is the Slider demo (Brightness) at (48, 48): `ACTION=hold|drag:dx|release:dx node
+slider.mjs OUT.png` crops the site's with 48 px around it. The example presses the thumb with
+`PRESS_AT=208,92.25` (and `DRAG=dx,0 DRAG_HOLD=ms`).
+
 On Android, `android_screen.sh opengles|vulkan OUT.png [defines]` runs the example with that
 Impeller backend on the connected device or emulator and saves a screenshot: the two should
 match (they do within 2 levels on the compare and droplet scenes).

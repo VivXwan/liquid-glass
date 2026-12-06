@@ -194,11 +194,26 @@ Each step names its source in the original (`src/components/liquid-glass/`).
 
 ### Part C: the controls' own lens
 
-14. **Port the controls' shader** (`controls/glass/runtime.ts`, `physics.ts`, `tokens.ts`). The slider,
+14. ✅ **Port the controls' shader** (`controls/glass/runtime.ts`, `physics.ts`, `tokens.ts`). The slider,
     switch and checkbox use a second lens shader (from a hero slider, no longer on three.js), with
     its own physics for a lens that swells while held. It becomes `shaders/control_lens.frag`, run
     over the real backdrop like the main one.
-15. **Slider** (`RangeSlider.tsx`): a small pill at rest that opens into a wide lens while held.
+    *Done: `shaders/control_lens.frag` is runtime.ts's FRAGMENT statement for statement (mip
+    levels as boxes of taps, the edge one device px soft, as in the main shader), run as a
+    backdrop filter by `ControlCanvas` (engine/control_lens.dart): it reads what lies behind the
+    control's canvas, clamped to that canvas as the original's own picture is, and hands back the
+    glass inside the lens and the backdrop under its shadow outside. Labels and icons are widgets
+    over it, so there is no front layer. `ControlLens.pressed` is physics.ts `pressedLens`,
+    `ControlOptics` its optics (with `scaled`), `ControlTokens` tokens.ts. On the site the
+    controls' surface is the stage colour (`--glass-surface`), which is what the backdrop holds.
+    Verified through the Slider (step 15).*
+15. ✅ **Slider** (`RangeSlider.tsx`): a small pill at rest that opens into a wide lens while held.
+    *Done: `GlassSlider` (Material has a `RangeSlider`): label and value above, start and end
+    icons, four track sizes, rest frost, the optics and motion knobs. The pill opens into the
+    lens on a press, leads the finger by 22 units, stretches with its speed; a press on the
+    track jumps there; keys step it (Page Up/Down a tenth, Home, End); a screen reader hears a
+    slider. Compared with the site's Brightness demo (slider.mjs) at rest, held and dragged: the
+    lens within 5–8 levels (p95), the rest within 1.*
 16. **Switch** (`Switch.tsx`): a knob that swells into a clear lens as it crosses the track.
 17. **Checkbox** (`Checkbox.tsx`): the box and its mark always seen through a cap of glass.
 
