@@ -15,6 +15,7 @@ import 'choice.dart';
 import 'checkbox.dart';
 import 'compare.dart';
 import 'droplet.dart';
+import 'gallery.dart';
 import 'group.dart';
 import 'scroll.dart';
 import 'slide.dart';
@@ -26,7 +27,7 @@ import 'tabs.dart';
 ///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
 /// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
 /// the path) and quits. Options, each a --dart-define:
-///   SCENE=demo|compare|scroll|droplet|choice|badge|card|tabs|group|action|slide|slider|switch|checkbox  which scene (default demo;
+///   SCENE=gallery|demo|compare|scroll|droplet|choice|badge|card|tabs|group|action|slide|slider|switch|checkbox  which scene (default: the gallery of every part;
 ///                               DARK=true: the card and tabs scenes on a dark page)
 ///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
@@ -48,7 +49,7 @@ import 'tabs.dart';
 ///   FRAMES=k                    with PRESS and LET_GO: let go at once, then capture exactly k
 ///                               frames of 1/60 s later (tabs.mjs FRAMES=k drives the site the same way)
 const _capture = String.fromEnvironment('CAPTURE');
-const _scene = String.fromEnvironment('SCENE', defaultValue: 'demo');
+const _scene = String.fromEnvironment('SCENE', defaultValue: 'gallery');
 const _press = String.fromEnvironment('PRESS');
 const _scroll = String.fromEnvironment('SCROLL');
 const _captureDpr = String.fromEnvironment('CAPTURE_DPR', defaultValue: '2');
@@ -89,7 +90,8 @@ class DemoApp extends StatelessWidget {
       'slider' => const SliderScene(),
       'switch' => const SwitchScene(),
       'checkbox' => const CheckboxScene(),
-      _ => const GlassScope(child: DemoPage()),
+      'demo' => const GlassScope(child: DemoPage()),
+      _ => const GalleryPage(),
     };
     return MaterialApp(
       debugShowCheckedModeBanner: false,

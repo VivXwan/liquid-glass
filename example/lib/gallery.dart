@@ -1,0 +1,599 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:liquid_glass_ui/liquid_glass_ui.dart';
+
+import 'action.dart';
+import 'badge.dart';
+import 'card.dart';
+import 'checkbox.dart';
+import 'choice.dart';
+import 'compare.dart';
+import 'droplet.dart';
+import 'group.dart';
+import 'main.dart' show DemoPage;
+import 'slide.dart';
+import 'slider.dart';
+import 'switch.dart';
+import 'tabs.dart';
+
+/// Every part ported so far on one page that fits a phone or a window, light or dark, and the
+/// comparison scenes (built at the site's desktop sizes) behind the second tab.
+class GalleryPage extends StatefulWidget {
+  const GalleryPage({super.key});
+
+  @override
+  State<GalleryPage> createState() => _GalleryPageState();
+}
+
+class _GalleryPageState extends State<GalleryPage> {
+  bool _dark = false;
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = _dark ? const Color(0xFF121315) : const Color(0xFFECECEE);
+    final ink = _dark ? Colors.white : const Color(0xFF171717);
+    return Theme(
+      data: ThemeData(brightness: _dark ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Geist'),
+      child: Scaffold(
+        backgroundColor: page,
+        appBar: AppBar(
+          backgroundColor: page,
+          surfaceTintColor: Colors.transparent,
+          title: Text(_tab == 0 ? 'Liquid Glass' : 'Comparison scenes', style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
+          actions: [
+            if (_tab == 0)
+              IconButton(
+                tooltip: _dark ? 'Light' : 'Dark',
+                icon: Icon(_dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, color: ink),
+                onPressed: () => setState(() => _dark = !_dark),
+              ),
+          ],
+        ),
+        body: _tab == 0 ? _Components(page: page, ink: ink) : const _Scenes(),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.widgets_outlined), label: 'Components'),
+            NavigationDestination(icon: Icon(Icons.compare_outlined), label: 'Scenes'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Components extends StatefulWidget {
+  const _Components({required this.page, required this.ink});
+  final Color page, ink;
+
+  @override
+  State<_Components> createState() => _ComponentsState();
+}
+
+class _ComponentsState extends State<_Components> {
+  String _range = 'week';
+  String _layout = 'grid';
+  String _plan = 'Yearly';
+  int _run = 0;
+  double _brightness = 40;
+  double _volume = 70;
+  bool _notifications = true;
+  bool _wifi = false;
+  bool _remember = true;
+  bool _circle = false;
+  bool _terms = false;
+  int _taps = 0;
+
+  Color get _muted => const Color(0xFF737373);
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = widget.ink;
+    return GlassScope(
+      surface: widget.page,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(fontFamily: 'Geist', color: ink),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
+          children: [
+            _section('Button', 'Clear, tinted, sizes; press and drag it: it follows, stretches and lights.', [
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  GlassButton(size: GlassButtonSize.lg, onPressed: () => setState(() => _taps++), child: Text('Tapped $_taps')),
+                  GlassButton(
+                    size: GlassButtonSize.lg,
+                    material: GlassMaterial.tinted,
+                    color: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
+                    onPressed: () {},
+                    child: const Text('Save'),
+                  ),
+                  GlassButton(
+                    size: GlassButtonSize.lg,
+                    material: GlassMaterial.tinted,
+                    color: const Color(0xFFE11D48),
+                    foregroundColor: Colors.white,
+                    onPressed: () {},
+                    child: const Text('Delete'),
+                  ),
+                  const GlassButton(onPressed: null, child: Text('Disabled')),
+                ],
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final s in GlassButtonSize.values)
+                    GlassButton(size: s, onPressed: () {}, icon: const Icon(Icons.arrow_forward), child: Text(s.name)),
+                ],
+              ),
+            ]),
+            _section('Over a picture', 'The glass bends and frosts what lies behind it.', [
+              _Picture(
+                height: 180,
+                child: Center(
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (final t in [0.0, 0.5, 1.0]) GlassButton(tint: t, size: GlassButtonSize.lg, onPressed: () {}, child: Text('tint $t')),
+                      GlassButton(
+                        size: GlassButtonSize.lg,
+                        material: GlassMaterial.tinted,
+                        color: Colors.black,
+                        foregroundColor: Colors.white,
+                        tint: 0.35,
+                        onPressed: () {},
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        child: const Text('Play'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ]),
+            _section('Button Group', 'One body of glass; the labels reveal and merge.', [
+              _scrollable(
+                GlassButtonGroup(
+                  semanticLabel: 'Message',
+                  children: [
+                    GlassButtonGroup(
+                      color: const Color(0xFF171717),
+                      foregroundColor: Colors.white,
+                      children: [GlassButtonGroupItem(reveal: 'Back', onPressed: () {}, child: const Icon(Icons.arrow_back))],
+                    ),
+                    GlassButtonGroup(
+                      children: [
+                        GlassButtonGroupItem(reveal: 'Archive', revealed: true, onPressed: () {}, child: const Icon(Icons.archive_outlined)),
+                        GlassButtonGroupItem(reveal: 'Report', onPressed: () {}, child: const Icon(Icons.outlined_flag)),
+                      ],
+                    ),
+                    GlassButtonGroup(
+                      children: [GlassButtonGroupItem(semanticLabel: 'More', onPressed: () {}, child: const Icon(Icons.more_horiz))],
+                    ),
+                  ],
+                ),
+              ),
+            ]),
+            _section('Badge', 'A small pill whose text flows through the glass.', [
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const GlassBadge('New', color: Color(0xFFF54A00)),
+                  const GlassBadge('Beta', color: Color(0xFF2563EB)),
+                  const GlassBadge('Live', color: Color(0xFF16A34A)),
+                ],
+              ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: SizedBox(
+                  height: 150,
+                  child: Stack(
+                    children: [
+                      const Positioned.fill(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(child: ColoredBox(color: Color(0xFF0A84FF))),
+                            Expanded(child: ColoredBox(color: Color(0xFFFF375F))),
+                            Expanded(child: ColoredBox(color: Color(0xFFFFD60A))),
+                            Expanded(child: ColoredBox(color: Color(0xFF30D158))),
+                          ],
+                        ),
+                      ),
+                      const Positioned(
+                        top: 18,
+                        left: 18,
+                        child: GlassBadge('Sold out', width: 96, color: Colors.black, tint: 0.35, speed: 0.25, dotColor: Color(0xFFFFD60A)),
+                      ),
+                      Positioned(
+                        left: 22,
+                        bottom: 20,
+                        child: Text('Colour Fields', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white, letterSpacing: -0.5)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ]),
+            _section('Card', 'Frosted glass over moving colour; tap an event.', [
+              _Picture(
+                height: 220,
+                child: Center(
+                  child: GlassCard(
+                    width: 256,
+                    height: 176,
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Sunday', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text('6', style: TextStyle(fontSize: 34, height: 1, fontWeight: FontWeight.w600, letterSpacing: -1.7)),
+                          ],
+                        ),
+                        Column(
+                          spacing: 8,
+                          children: [
+                            _event('Design review', '10:00 · Room 4', const Color(0xFF0A84FF)),
+                            _event('Lunch', '12:30 · Café', const Color(0xFFFF6B3D)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+            _section('Tabs', 'The selection is a lens that slides; drag it across.', [
+              _scrollable(
+                GlassTabs<String>(
+                  semanticLabel: 'Range',
+                  value: _range,
+                  onChanged: (v) => setState(() => _range = v),
+                  options: const [
+                    GlassTabOption(value: 'day', label: 'Day'),
+                    GlassTabOption(value: 'week', label: 'Week'),
+                    GlassTabOption(value: 'month', label: 'Month'),
+                    GlassTabOption(value: 'year', label: 'Year'),
+                  ],
+                ),
+              ),
+              _scrollable(
+                GlassTabs<String>(
+                  semanticLabel: 'Layout',
+                  value: _layout,
+                  onChanged: (v) => setState(() => _layout = v),
+                  options: const [
+                    GlassTabOption(value: 'list', label: 'List', icon: Icon(Icons.format_list_bulleted)),
+                    GlassTabOption(value: 'grid', label: 'Grid', icon: Icon(Icons.grid_view_rounded)),
+                    GlassTabOption(value: 'rows', label: 'Rows', icon: Icon(Icons.view_agenda_outlined)),
+                  ],
+                ),
+              ),
+              _scrollable(
+                GlassTabs<String>(
+                  semanticLabel: 'Billing',
+                  textStyle: const TextStyle(fontSize: 15, height: 1.5),
+                  value: _plan,
+                  onChanged: (v) => setState(() => _plan = v),
+                  trackColor: const Color(0xFF171717),
+                  trackRadius: 16,
+                  highlightRadius: 12,
+                  padding: 6,
+                  optionHeight: 44,
+                  optionPadding: 28,
+                  labelColor: const Color(0x99FFFFFF),
+                  hoverLabelColor: const Color(0x99FFFFFF),
+                  selectedLabelColor: const Color(0xFF171717),
+                  options: const [
+                    GlassTabOption(value: 'Monthly', label: 'Monthly'),
+                    GlassTabOption(value: 'Yearly', label: 'Yearly'),
+                  ],
+                ),
+              ),
+            ]),
+            _section('Action Button', 'Its arrow floats apart as a droplet; it works, then lands.', [
+              Row(
+                spacing: 16,
+                children: [
+                  Flexible(
+                    child: _scrollable(
+                      GlassActionButton(
+                        resetKey: _run,
+                        material: GlassMaterial.tinted,
+                        color: const Color(0xFF0A6CFF),
+                        foregroundColor: Colors.white,
+                        pendingLabel: const Text('Deploying'),
+                        successLabel: const Text('Deployed'),
+                        resetAfter: const Duration(seconds: 3),
+                        onAction: () => Future<void>.delayed(const Duration(milliseconds: 1400)),
+                        child: const Text('Deploy'),
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => setState(() => _run++),
+                    icon: Icon(Icons.refresh, size: 16, color: _muted),
+                    label: Text('Start over', style: TextStyle(color: _muted)),
+                  ),
+                ],
+              ),
+              GlassActionButton(
+                size: GlassActionButtonSize.sm,
+                onAction: () => Future<void>.delayed(const Duration(milliseconds: 900)),
+                resetAfter: const Duration(seconds: 2),
+                child: const Text('Clear, small'),
+              ),
+            ]),
+            _section('Slide to Confirm', 'Drag the thumb to the end and let go.', [
+              LayoutBuilder(
+                builder: (context, c) => SizedBox(
+                  width: math.min(c.maxWidth, 320),
+                  child: GlassSlideToConfirm(
+                    label: 'Slide to send',
+                    size: GlassSlideSize.lg,
+                    pendingLabel: 'Sending',
+                    successLabel: 'Sent',
+                    resetAfter: const Duration(milliseconds: 2600),
+                    onConfirm: () => Future<void>.delayed(const Duration(milliseconds: 1400)),
+                  ),
+                ),
+              ),
+            ]),
+            _section('Slider', 'A small pill at rest that opens into a lens as you drag.', [
+              GlassSlider(
+                label: 'Brightness',
+                value: _brightness,
+                onChanged: (v) => setState(() => _brightness = v),
+                startIcon: const Icon(Icons.dark_mode_outlined),
+                endIcon: const Icon(Icons.light_mode_outlined),
+              ),
+              GlassSlider(
+                label: 'Volume',
+                size: GlassSliderSize.sm,
+                color: const Color(0xFF30D158),
+                value: _volume,
+                onChanged: (v) => setState(() => _volume = v),
+              ),
+            ]),
+            _section('Switch', 'Tap, or drag the knob; it swells into a lens as it crosses.', [
+              GlassSwitch(
+                label: 'Notifications',
+                description: 'Banners and sounds',
+                value: _notifications,
+                onChanged: (v) => setState(() => _notifications = v),
+              ),
+              GlassSwitch(
+                label: 'Wi-Fi',
+                size: GlassSwitchSize.lg,
+                color: const Color(0xFF30D158),
+                value: _wifi,
+                onChanged: (v) => setState(() => _wifi = v),
+              ),
+              const GlassSwitch(label: 'Disabled', value: true, onChanged: null),
+            ]),
+            _section('Checkbox', 'A cap of glass over the box; press and hold it.', [
+              GlassCheckbox(label: 'Remember this device', value: _remember, onChanged: (v) => setState(() => _remember = v)),
+              GlassCheckbox(label: 'Circle', shape: GlassCheckboxShape.circle, value: _circle, onChanged: (v) => setState(() => _circle = v)),
+              GlassCheckbox(
+                label: 'I agree to the terms',
+                description: 'Large, in green',
+                size: GlassCheckboxSize.lg,
+                color: const Color(0xFF16A34A),
+                value: _terms,
+                onChanged: (v) => setState(() => _terms = v),
+              ),
+              const GlassCheckbox(label: 'Disabled', value: true, onChanged: null),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _section(String title, String note, List<Widget> children) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 0)),
+          const SizedBox(height: 2),
+          Text(note, style: TextStyle(fontSize: 13, color: _muted, letterSpacing: 0)),
+          const SizedBox(height: 16),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 16, children: children),
+        ],
+      ),
+    );
+  }
+
+  /// Wide parts scroll sideways on a narrow phone instead of overflowing.
+  Widget _scrollable(Widget child) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: child),
+      );
+
+  Widget _event(String title, String note, Color colour) => GlassChoice(
+        child: SizedBox(
+          height: 32.75,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 4, decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(2))),
+              const SizedBox(width: 10),
+              Builder(
+                builder: (context) {
+                  final ink = DefaultTextStyle.of(context).style.color!;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(title, style: const TextStyle(fontSize: 13, height: 1.25, fontWeight: FontWeight.w600)),
+                      Text(note, style: TextStyle(color: ink.withValues(alpha: 0.6), fontSize: 11, height: 1.4, fontWeight: FontWeight.w500)),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Colourful stripes drifting slowly behind the glass, so its bend and frost show.
+class _Picture extends StatefulWidget {
+  const _Picture({required this.height, required this.child});
+  final double height;
+  final Widget child;
+
+  @override
+  State<_Picture> createState() => _PictureState();
+}
+
+class _PictureState extends State<_Picture> with SingleTickerProviderStateMixin {
+  late final _drift = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
+
+  @override
+  void dispose() {
+    _drift.dispose();
+    super.dispose();
+  }
+
+  static const _colours = [Color(0xFF0A84FF), Color(0xFFFF375F), Color(0xFFFFD60A), Color(0xFF30D158), Color(0xFFBF5AF2), Color(0xFFFF9F0A)];
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: SizedBox(
+        height: widget.height,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _drift,
+                builder: (context, _) => CustomPaint(painter: _Stripes(_drift.value, _colours)),
+              ),
+            ),
+            Positioned.fill(child: widget.child),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Stripes extends CustomPainter {
+  _Stripes(this.t, this.colours);
+  final double t;
+  final List<Color> colours;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawColor(const Color(0xFFF5F5F7), BlendMode.src);
+    const w = 44.0;
+    final shift = t * w * colours.length;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(-0.35);
+    final span = size.width + size.height;
+    var i = 0;
+    for (var x = -span - shift; x < span; x += w, i++) {
+      canvas.drawRect(Rect.fromLTWH(x, -span, w * 0.55, span * 2), Paint()..color = colours[i % colours.length]);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Stripes old) => old.t != t;
+}
+
+/// The comparison scenes, at the sizes they were built for (the site's desktop layout): on a
+/// phone they scroll both ways.
+class _Scenes extends StatelessWidget {
+  const _Scenes();
+
+  static final _all = <(String, String, Widget Function())>[
+    ('Buttons (phase 0)', 'demo', () => const GlassScope(child: DemoPage())),
+    ('Compare', 'compare', () => const CompareScene()),
+    ('Droplets', 'droplet', () => const DropletScene()),
+    ('Choice', 'choice', () => const ChoiceScene()),
+    ('Badge', 'badge', () => const BadgeScene()),
+    ('Card', 'card', () => const CardScene()),
+    ('Card, dark', 'card', () => const CardScene(dark: true)),
+    ('Tabs', 'tabs', () => const TabsScene()),
+    ('Tabs, dark', 'tabs', () => const TabsScene(dark: true)),
+    ('Button Group', 'group', () => const GroupScene()),
+    ('Action Button', 'action', () => const ActionScene()),
+    ('Slide to Confirm', 'slide', () => const SlideScene()),
+    ('Slider', 'slider', () => const SliderScene()),
+    ('Switch', 'switch', () => const SwitchScene()),
+    ('Checkbox', 'checkbox', () => const CheckboxScene()),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      children: [
+        for (final (title, scene, build) in _all)
+          ListTile(
+            title: Text(title),
+            subtitle: Text('SCENE=$scene'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _SceneView(title: title, scene: build()))),
+          ),
+      ],
+    );
+  }
+}
+
+class _SceneView extends StatelessWidget {
+  const _SceneView({required this.title, required this.scene});
+  final String title;
+  final Widget scene;
+
+  @override
+  Widget build(BuildContext context) {
+    // A droplet scene splits when told to: a button here does it.
+    final droplet = scene is DropletScene;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          if (droplet)
+            TextButton(
+              onPressed: () => DropletScene.go.value = !DropletScene.go.value,
+              child: const Text('Split / merge'),
+            ),
+        ],
+      ),
+      body: scene is GlassScope
+          ? scene
+          : LayoutBuilder(
+              builder: (context, c) => SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SingleChildScrollView(
+                  child: SizedBox(width: math.max(c.maxWidth, 800), height: math.max(c.maxHeight, 640), child: scene),
+                ),
+              ),
+            ),
+    );
+  }
+}
