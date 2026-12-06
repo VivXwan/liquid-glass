@@ -13,6 +13,7 @@ import 'card.dart';
 import 'choice.dart';
 import 'compare.dart';
 import 'droplet.dart';
+import 'group.dart';
 import 'scroll.dart';
 import 'tabs.dart';
 
@@ -20,7 +21,7 @@ import 'tabs.dart';
 ///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
 /// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
 /// the path) and quits. Options, each a --dart-define:
-///   SCENE=demo|compare|scroll|droplet|choice|badge|card|tabs   which scene (default demo;
+///   SCENE=demo|compare|scroll|droplet|choice|badge|card|tabs|group   which scene (default demo;
 ///                               DARK=true: the card and tabs scenes on a dark page)
 ///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
@@ -36,6 +37,8 @@ import 'tabs.dart';
 ///   GLASS_STATS=true            instead of a PNG, print frame times and the glass's own cost
 ///                               (build with --profile for real numbers; GLASS_NOCACHE=true to compare)
 ///   STATS_MS=ms                 how long GLASS_STATS watches (default 900)
+///   HOVER=label                 rest a mouse on the Text `label` for HOVER_WAIT ms (default 1200)
+///   HOVER_AT=x,y                or at this point
 ///   FRAMES=k                    with PRESS and LET_GO: let go at once, then capture exactly k
 ///                               frames of 1/60 s later (tabs.mjs FRAMES=k drives the site the same way)
 const _capture = String.fromEnvironment('CAPTURE');
@@ -51,6 +54,9 @@ const _dragHold = int.fromEnvironment('DRAG_HOLD', defaultValue: 450);
 const _letGo = int.fromEnvironment('LET_GO', defaultValue: -1);
 const _statsMs = int.fromEnvironment('STATS_MS', defaultValue: 900);
 const _frames = int.fromEnvironment('FRAMES', defaultValue: -1);
+const _hover = String.fromEnvironment('HOVER');
+const _hoverAt = String.fromEnvironment('HOVER_AT');
+const _hoverWait = int.fromEnvironment('HOVER_WAIT', defaultValue: 1200);
 
 void main() => runApp(const DemoApp());
 
@@ -69,6 +75,7 @@ class DemoApp extends StatelessWidget {
       'badge' => const BadgeScene(),
       'card' => const CardScene(dark: bool.fromEnvironment('DARK')),
       'tabs' => const TabsScene(dark: bool.fromEnvironment('DARK')),
+      'group' => const GroupScene(),
       _ => const GlassScope(child: DemoPage()),
     };
     return MaterialApp(
@@ -128,6 +135,17 @@ class _CaptureState extends State<_Capture> {
     } else if (_scroll.isNotEmpty) {
       _scrollController.jumpTo(double.parse(_scroll));
       await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (!mounted) return;
+    if (_hover.isNotEmpty || _hoverAt.isNotEmpty) {
+      final box = _hover.isEmpty ? null : _findText(context, _hover)?.findRenderObject() as RenderBox?;
+      final xy = _hoverAt.isEmpty ? null : _hoverAt.split(',').map(double.parse).toList();
+      if (box != null || xy != null) {
+        final at = xy != null ? Offset(xy[0], xy[1]) : box!.localToGlobal(box.size.center(Offset.zero));
+        GestureBinding.instance.handlePointerEvent(PointerAddedEvent(position: at, kind: PointerDeviceKind.mouse));
+        GestureBinding.instance.handlePointerEvent(PointerHoverEvent(position: at, kind: PointerDeviceKind.mouse));
+        await Future<void>.delayed(const Duration(milliseconds: _hoverWait));
+      }
     }
     if (!mounted) return;
     if (_press.isNotEmpty || _pressAt.isNotEmpty) {

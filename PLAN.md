@@ -154,7 +154,17 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     held, dragged and apart likewise, in light and dark, and the plain look. Labels lay out a few
     px wider than the site's even in Geist (the example bundles it), and the rim mirrors a little
     more strongly (step 34).*
-11. **Button Group** (`glass-button-group.tsx`). Several buttons in one body of glass that swells as a whole.
+11. ✅ **Button Group** (`glass-button-group.tsx`). Several buttons in one body of glass that swells as a whole.
+    *Done: `GlassButtonGroup` (three sizes, horizontal or vertical, any material and colour) with
+    `GlassButtonGroupItem`, `GlassButtonGroupSeparator` and `GlassButtonGroupText`. A group of
+    groups lays them out 8 px apart, each its own glass. The body is one `GlassLayer` that swells
+    and lights as a whole when an item is pressed (by pointer or key); a vertical group takes the
+    stacked look's tighter shadow. An icon item can carry a word that comes in under the pointer
+    or the focus (320 ms; held 1.2 s after a touch), or always. The outermost group is a toolbar:
+    one tab stop that remembers the item focused last, arrows (right to left too), Home and End,
+    round the ends; disabled items stay reachable and are faded. Compared with the site at rest,
+    with Back's word in and with Archive pressed: they match, apart from the icons (Material in
+    place of Hugeicons) and More's menu, which comes with step 20.*
 12. **Action Button** (`glass-action-button.tsx`). An arrow that floats apart as a droplet and melts back
     when pressed; it stays pending while its async action runs.
 13. **Slide to Confirm** (`glass-slide-to-confirm.tsx`). A glass thumb dragged along a track; it springs back

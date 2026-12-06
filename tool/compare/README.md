@@ -40,6 +40,12 @@ drives the page's animation frames by hand and captures exactly k frames after t
 example takes the same as `PRESS=Year PRESS_HOLD=0 LET_GO=0 FRAMES=k` (frames of 1/60 s each,
 `GlassStats.debugFrameDt`), so the two line up frame for frame.
 
+`SCENE=group` is the Button Group demo, its stage (576 × 288) at the top-left; the site's stage
+is `node crop.mjs https://liquidglass.onemorethink.dev/docs/button-group OUT.png 394 504.375 576 288`
+(`HOVER=Back HOVER_WAIT=1200` to bring in Back's word; `PRESS=Archive` to press). The example's
+`HOVER_AT=124,144` rests the mouse on Back's icon (`HOVER=label` finds a Text, and Back's word is
+hidden until hovered).
+
 On Android, `android_screen.sh opengles|vulkan OUT.png [defines]` runs the example with that
 Impeller backend on the connected device or emulator and saves a screenshot: the two should
 match (they do within 2 levels on the compare and droplet scenes).
