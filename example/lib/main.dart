@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'badge.dart';
 import 'choice.dart';
 import 'compare.dart';
 import 'droplet.dart';
@@ -17,7 +18,7 @@ import 'scroll.dart';
 ///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
 /// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
 /// the path) and quits. Options, each a --dart-define:
-///   SCENE=demo|compare|scroll|droplet|choice   which scene (default demo)
+///   SCENE=demo|compare|scroll|droplet|choice|badge   which scene (default demo)
 ///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
 ///   PRESS_AT=x,y                or at this point (logical px from the top-left)
@@ -27,6 +28,7 @@ import 'scroll.dart';
 ///   LET_GO=ms                   then let go, and capture this long after
 ///   SCROLL=px | anim:px         scroll the scroll scene this far before the capture (anim:
 ///                               captures halfway through an animated scroll)
+///   STILL=true                  reduced motion (the site's crops take `reducedMotion: 'reduce'`)
 ///   CAPTURE_DPR=2               the pixel ratio of the capture (the glass is drawn for it)
 ///   GLASS_STATS=true            instead of a PNG, print frame times and the glass's own cost
 ///                               (build with --profile for real numbers; GLASS_NOCACHE=true to compare)
@@ -56,6 +58,7 @@ class DemoApp extends StatelessWidget {
       'scroll' => ScrollScene(controller: _scrollController),
       'droplet' => const DropletScene(),
       'choice' => const ChoiceScene(),
+      'badge' => const BadgeScene(),
       _ => const GlassScope(child: DemoPage()),
     };
     return MaterialApp(
@@ -222,7 +225,10 @@ class _CaptureState extends State<_Capture> {
   Widget build(BuildContext context) {
     // The glass is drawn for the capture's pixel ratio, not the screen's.
     return MediaQuery(
-      data: MediaQuery.of(context).copyWith(devicePixelRatio: _dpr),
+      data: MediaQuery.of(context).copyWith(
+        devicePixelRatio: _dpr,
+        disableAnimations: const bool.fromEnvironment('STILL') ? true : null,
+      ),
       child: RepaintBoundary(key: _key, child: widget.child),
     );
   }

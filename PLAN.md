@@ -112,7 +112,15 @@ Each step names its source in the original (`src/components/liquid-glass/`).
 
 ### Part B: components on the main shader, simplest first
 
-8. **Badge** (`glass-badge.tsx`). A small glass pill with its text flowing through the lens.
+8. ✅ **Badge** (`glass-badge.tsx`). A small glass pill with its text flowing through the lens.
+   *Done: `GlassBadge`. What its glass bends is painted beneath it, kept to the pill (the glass
+   samples inwards): what lies behind, softly blurred, the colour at `tint`, and the text running
+   at `speed` copies a second, three and a half times as fast while the stack it sits in is
+   hovered. Still and centred under reduced motion; a plain pill with the text masked at its ends
+   where glass is not drawn. At `tint` 0.6 or less its rim mirrors the page. Checked against the
+   site's Badge demo (reduced motion, 2× crops): the badge's box within half a pixel and its
+   colours within 2 levels; running, the letters bend through the rim as the site's do. The site
+   does not show the repo's tint demo yet; the example has it below the card.*
 9. **Card** (`glass-card.tsx`). Frosted glass with a blur. This is where the blur moves to its own pass
    (a blur filter before the shader), because 32 × 4 reads per pixel is too slow on phones.
 10. **Tabs** (`glass-tabs.tsx`, `glass-lens.tsx`). A segmented control whose selection travels as a lens.
