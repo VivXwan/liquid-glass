@@ -167,6 +167,56 @@ class GlassOptics {
   /// Dark glass (on a dark page): what differs.
   final GlassDarkOptics? dark;
 
+  /// These optics with [other]'s values over them: each value [other] sets wins. Its `bendMode`,
+  /// `cursorLight` and `shadowFlush` win where they differ from the defaults (edge, on, off).
+  /// Dark glass merges the same way.
+  GlassOptics merge(GlassOptics? other) {
+    if (other == null) return this;
+    final d = dark, od = other.dark;
+    return GlassOptics(
+      tintColor: other.tintColor ?? tintColor,
+      borderColor: other.borderColor ?? borderColor,
+      borderWidth: other.borderWidth ?? borderWidth,
+      outlineColor: other.outlineColor ?? outlineColor,
+      outlineWidth: other.outlineWidth ?? outlineWidth,
+      frostMix: other.frostMix ?? frostMix,
+      frostEdge: other.frostEdge ?? frostEdge,
+      saturation: other.saturation ?? saturation,
+      clearBlur: other.clearBlur ?? clearBlur,
+      clearBlurEdge: other.clearBlurEdge ?? clearBlurEdge,
+      refraction: other.refraction ?? refraction,
+      bendMode: other.bendMode != GlassBendMode.edge ? other.bendMode : bendMode,
+      bendDepth: other.bendDepth ?? bendDepth,
+      bendCurve: other.bendCurve ?? bendCurve,
+      dispersion: other.dispersion ?? dispersion,
+      magnify: other.magnify ?? magnify,
+      zoom: other.zoom ?? zoom,
+      rimShine: other.rimShine ?? rimShine,
+      light: other.light ?? light,
+      rim: other.rim ?? rim,
+      rimWidth: other.rimWidth ?? rimWidth,
+      bevel: other.bevel ?? bevel,
+      fresnel: other.fresnel ?? fresnel,
+      inner: other.inner ?? inner,
+      reflection: other.reflection ?? reflection,
+      caustic: other.caustic ?? caustic,
+      mirror: other.mirror ?? mirror,
+      cursorLight: other.cursorLight && cursorLight,
+      shadow: other.shadow ?? shadow,
+      shadowSoftness: other.shadowSoftness ?? shadowSoftness,
+      shadowOffset: other.shadowOffset ?? shadowOffset,
+      shadowFlush: other.shadowFlush || shadowFlush,
+      dark: d == null || od == null
+          ? od ?? d
+          : GlassDarkOptics(
+              tint: od.tint ?? d.tint,
+              tintColor: od.tintColor ?? d.tintColor,
+              borderColor: od.borderColor ?? d.borderColor,
+              outlineColor: od.outlineColor ?? d.outlineColor,
+            ),
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       other is GlassOptics &&

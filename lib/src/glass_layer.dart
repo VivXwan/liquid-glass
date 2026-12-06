@@ -11,6 +11,7 @@ import 'engine/constants.dart';
 import 'engine/glass_lens.dart';
 import 'engine/glass_neighbours.dart';
 import 'engine/glass_program.dart';
+import 'engine/outer_shadow.dart';
 import 'engine/render_glass.dart';
 import 'engine/spring.dart';
 import 'glass_optics.dart';
@@ -160,6 +161,10 @@ class GlassLayer extends StatefulWidget {
   @override
   State<GlassLayer> createState() => _GlassLayerState();
 }
+
+/// Build with --dart-define=GLASS_SHADER_FROST=true to frost in the shader, as the original
+/// does, in place of a blur pass of its own: for comparing the two.
+const bool _shaderFrost = bool.fromEnvironment('GLASS_SHADER_FROST');
 
 /// A pulse: the glass swells as if hovered and pressed for this long (glass-layer.tsx `PULSE`).
 const double _pulse = 0.16;
@@ -944,6 +949,17 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       // On its way in a droplet is let go of sooner: its bridge would swell the body's end.
       droplets.add((x: x, y: b.y, r: b.r * size, k: soft * (1 - 0.6 * _closing)));
     }
+    // A frost over the whole face is blurred in a pass of its own beneath the glass, kept to the
+    // body, and the glass bends the blurred picture: the shader's frost reads the backdrop 128
+    // times a pixel. A frost mixed with the sharp picture, one that grows towards the rim, or
+    // glass with droplets (a body that is not one rounded box) keeps the shader's.
+    final preBlur = clear &&
+        widget.blur > 0 &&
+        !_shaderFrost &&
+        (o.frostMix ?? 1) >= 1 &&
+        (o.frostEdge ?? 1) == 1 &&
+        !_hasDroplet &&
+        _buds.isEmpty;
     final lens = GlassLens(
       width: w + 2 * padX,
       height: h + padTop + padBottom,
@@ -995,6 +1011,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
               blurEdge: math.max(0.0, o.clearBlurEdge ?? 2.2),
               frost: clamp01(darkGlass ? (o.dark?.tint ?? widget.tint) : widget.tint),
               blur: widget.blur,
+              preBlurred: preBlur,
               blurMix: o.frostMix ?? 1,
               bezel: bezel,
             )
@@ -1012,9 +1029,29 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
             )
           : null,
     );
+    final bw = hx * px, bh = hy * py;
+    double fit(double r) => math.min(r, math.min(bw, bh));
     return Stack(
       clipBehavior: Clip.none,
       children: [
+        if (preBlur)
+          Positioned.fromRect(
+            rect: Rect.fromCenter(center: Offset(w / 2, h / 2), width: 2 * bw, height: 2 * bh),
+            child: ClipRRect(
+              borderRadius: corners == null
+                  ? BorderRadius.circular(fit(radius))
+                  : BorderRadius.only(
+                      topLeft: Radius.circular(fit(corners[0])),
+                      topRight: Radius.circular(fit(corners[1])),
+                      bottomRight: Radius.circular(fit(corners[2])),
+                      bottomLeft: Radius.circular(fit(corners[3])),
+                    ),
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: widget.blur, sigmaY: widget.blur),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
         Positioned(
           left: -padX,
           top: -padTop,
@@ -1093,31 +1130,11 @@ class _GlassChoiceState extends State<GlassChoice> {
 
 /// Tailwind 4's `shadow-sm` (0 1px 3px 0 and 0 1px 2px -1px, both black at 10%), painted as CSS
 /// paints a box shadow: only outside the box, so a see-through box is not darkened by it.
-class _OuterShadow extends CustomPainter {
-  _OuterShadow(this.radius, this.direction);
-  final BorderRadius radius;
-  final TextDirection direction;
-
-  static const _layers = [(y: 1.0, blur: 3.0, spread: 0.0), (y: 1.0, blur: 2.0, spread: -1.0)];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final box = radius.resolve(direction).toRRect(Offset.zero & size);
-    canvas.save();
-    canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect((Offset.zero & size).inflate(24)), Path()..addRRect(box)));
-    for (final l in _layers) {
-      // A CSS blur of b px is a Gaussian of sigma b / 2.
-      final paint = Paint()
-        ..color = const Color(0x1A000000)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, l.blur / 2);
-      canvas.drawRRect(box.shift(Offset(0, l.y)).inflate(l.spread), paint);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_OuterShadow old) => old.radius != radius || old.direction != direction;
-}
+/// Tailwind 4's `shadow-sm`: the plain look's shadow.
+const List<ShadowLayer> _shadowSm = [
+  (y: 1, blur: 3, spread: 0, color: Color(0x1A000000)),
+  (y: 1, blur: 2, spread: -1, color: Color(0x1A000000)),
+];
 
 /// The pointer that holds a glass to pull it: where it pressed and where it is (on screen), and
 /// where the glass rested then and last frame; the glass's longer side.
@@ -1187,7 +1204,7 @@ class _Fallback extends StatelessWidget {
     }
     final dark = ThemeData.estimateBrightnessForColor(GlassScope.surfaceOf(context)) == Brightness.dark;
     return CustomPaint(
-      painter: _OuterShadow(r, Directionality.maybeOf(context) ?? TextDirection.ltr),
+      painter: OuterShadow(r, Directionality.maybeOf(context) ?? TextDirection.ltr, _shadowSm),
       child: ClipRRect(
         borderRadius: r,
         child: BackdropFilter(

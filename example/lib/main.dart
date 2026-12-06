@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
 import 'badge.dart';
+import 'card.dart';
 import 'choice.dart';
 import 'compare.dart';
 import 'droplet.dart';
@@ -18,7 +19,8 @@ import 'scroll.dart';
 ///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
 /// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
 /// the path) and quits. Options, each a --dart-define:
-///   SCENE=demo|compare|scroll|droplet|choice|badge   which scene (default demo)
+///   SCENE=demo|compare|scroll|droplet|choice|badge|card   which scene (default demo;
+///                               DARK=true: the card scene on a dark page)
 ///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
 ///   PRESS_AT=x,y                or at this point (logical px from the top-left)
@@ -32,6 +34,7 @@ import 'scroll.dart';
 ///   CAPTURE_DPR=2               the pixel ratio of the capture (the glass is drawn for it)
 ///   GLASS_STATS=true            instead of a PNG, print frame times and the glass's own cost
 ///                               (build with --profile for real numbers; GLASS_NOCACHE=true to compare)
+///   STATS_MS=ms                 how long GLASS_STATS watches (default 900)
 const _capture = String.fromEnvironment('CAPTURE');
 const _scene = String.fromEnvironment('SCENE', defaultValue: 'demo');
 const _press = String.fromEnvironment('PRESS');
@@ -43,6 +46,7 @@ const _pressHold = int.fromEnvironment('PRESS_HOLD', defaultValue: 450);
 const _drag = String.fromEnvironment('DRAG');
 const _dragHold = int.fromEnvironment('DRAG_HOLD', defaultValue: 450);
 const _letGo = int.fromEnvironment('LET_GO', defaultValue: -1);
+const _statsMs = int.fromEnvironment('STATS_MS', defaultValue: 900);
 
 void main() => runApp(const DemoApp());
 
@@ -59,6 +63,7 @@ class DemoApp extends StatelessWidget {
       'droplet' => const DropletScene(),
       'choice' => const ChoiceScene(),
       'badge' => const BadgeScene(),
+      'card' => const CardScene(dark: bool.fromEnvironment('DARK')),
       _ => const GlassScope(child: DemoPage()),
     };
     return MaterialApp(
@@ -178,7 +183,7 @@ class _CaptureState extends State<_Capture> {
       }
     }
     if (GlassStats.enabled) {
-      await Future<void>.delayed(const Duration(milliseconds: 900));
+      await Future<void>.delayed(const Duration(milliseconds: _statsMs));
       final n = _timings.length;
       double avg(Duration Function(FrameTiming) f) => n == 0
           ? 0

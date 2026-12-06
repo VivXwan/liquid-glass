@@ -25,7 +25,7 @@ UNIFORMS = [
     ("uBorderWidth", 1), ("uBorderAlpha", 1),
     ("uOutline", 4), ("uOutlineWidth", 1),
     ("uTextured", 1), ("uRefract", 1), ("uMag", 1), ("uDisp", 1), ("uBlurCenter", 1), ("uBlurEdge", 1),
-    ("uBlurShift", 1), ("uFrost", 1), ("uFrostBlur", 1), ("uFrostMix", 1),
+    ("uBlurShift", 1), ("uFrost", 1), ("uFrostBlur", 1), ("uFrostMix", 1), ("uPreBlur", 1),
     ("uFrostEdge", 1), ("uSaturation", 1), ("uBendCurve", 1), ("uEdgeBand", 1),
     ("uRadial", 2), ("uBezel", 4), ("uBezelShine", 1),
     ("uGlow", 4), ("uGlowHalo", 2), ("uGlowBlob", 1), ("uLight", 4),

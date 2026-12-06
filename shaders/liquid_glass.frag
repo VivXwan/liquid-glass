@@ -204,6 +204,24 @@ vec3 frostedRadial(vec2 q, float dq, float sigma) {
   }
   return total > 1e-4 ? sum / total : backdrop(toUv(uCenter + q + radialBend(q, dq)), lod);
 }
+// The frost over the bent picture where the picture is already blurred by sigma (a pass of its
+// own beneath the glass): only near the rim, where the bend changes within the frost's reach,
+// do the bent taps smear it further; a dozen single reads do it there.
+vec3 frostedRadialPre(vec2 q, float dq, float sigma) {
+  vec3 sum = vec3(0.0);
+  float total = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float f = float(i) + 0.5;
+    float r = sqrt(f / 12.0) * 2.5 * sigma;
+    float a = f * 2.39996323;
+    vec2 t = q + r * vec2(cos(a), sin(a));
+    float dt = shape(t);
+    float w = exp(-0.5 * r * r / (sigma * sigma)) * step(dt, 0.0);
+    sum += sampleAt(toUv(uCenter + t + radialBend(t, dt))) * w;
+    total += w;
+  }
+  return total > 1e-4 ? sum / total : sampleAt(toUv(uCenter + q + radialBend(q, dq)));
+}
 vec3 saturate(vec3 c, float s) {
   return max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, s), 0.0);
 }
@@ -441,6 +459,11 @@ void main() {
     if (uFrostBlur > 0.0 && dist < 1.0) {
       vec3 frost = frostedRadial(local, dist, uFrostBlur * mix(1.0, uFrostEdge, pow(ratio, 1.3)));
       glass = uFrostMix < 1.0 ? mix(bent(uCenter + local, radialBend(local, dist), uDisp * 0.35, sharpLod), frost, uFrostMix) : frost;
+    } else if (uPreBlur > 0.0 && dist < 1.0) {
+      // The most the bend moves anything the frost reaches (physical px): under half a pixel,
+      // one read of the blurred picture is the frost.
+      float most = pow(radialRatio(min(dist + 2.5 * uPreBlur, 0.0)), uBendCurve) * max(uRadial.x, uRadial.y) * uUnit;
+      glass = most < 0.5 ? sampleAt(toUv(uCenter + local + radialBend(local, dist))) : frostedRadialPre(local, dist, uPreBlur);
     } else {
       glass = bent(uCenter + local, radialBend(local, dist), uDisp * 0.35, sharpLod);
     }

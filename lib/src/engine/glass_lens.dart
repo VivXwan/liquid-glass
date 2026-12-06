@@ -24,10 +24,15 @@ class GlassRefraction {
     this.frost = 0.6,
     this.blur = 0,
     this.blurMix = 1,
+    this.preBlurred = false,
     this.radial,
     this.bezel,
   });
   final double refract, magnify, dispersion, blurCenter, blurEdge, frost, blur, blurMix;
+
+  /// What the glass reads is already frosted by [blur] (a blur pass of its own beneath it): the
+  /// glass only smears it where its rim's bend changes faster than the frost is wide.
+  final bool preBlurred;
 
   /// Radial bend: a fraction of the viewport (0.065 on the original's card).
   final double? radial;
@@ -325,7 +330,9 @@ class GlassLens {
     set(UniformLayout.uBlurEdge, [r?.blurEdge ?? 0]);
     set(UniformLayout.uBlurShift, [math.log(math.max(unit * dpr / 2.27, 1e-3)) / math.ln2]);
     set(UniformLayout.uFrost, [r?.frost ?? 0]);
-    set(UniformLayout.uFrostBlur, [math.max(0.0, r?.blur ?? 0) / unit]);
+    final frosted = math.max(0.0, r?.blur ?? 0) / unit;
+    set(UniformLayout.uFrostBlur, [r?.preBlurred == true ? 0 : frosted]);
+    set(UniformLayout.uPreBlur, [r?.preBlurred == true ? frosted : 0]);
     set(UniformLayout.uFrostMix, [clamp01(r?.blurMix ?? 1)]);
     set(UniformLayout.uFrostEdge, [math.max(0.05, tune.frostEdge)]);
     set(UniformLayout.uSaturation, [math.max(0.0, tune.saturation)]);

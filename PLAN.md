@@ -121,8 +121,22 @@ Each step names its source in the original (`src/components/liquid-glass/`).
    site's Badge demo (reduced motion, 2× crops): the badge's box within half a pixel and its
    colours within 2 levels; running, the letters bend through the rim as the site's do. The site
    does not show the repo's tint demo yet; the example has it below the card.*
-9. **Card** (`glass-card.tsx`). Frosted glass with a blur. This is where the blur moves to its own pass
+9. ✅ **Card** (`glass-card.tsx`). Frosted glass with a blur. This is where the blur moves to its own pass
    (a blur filter before the shader), because 32 × 4 reads per pixel is too slow on phones.
+   *Done: `GlassCard`, the card's optics (`GlassCard.optics0`, yours merged over them with the new
+   `GlassOptics.merge`), its dark glass, its two-layer CSS shadow painted only outside it, text and
+   icons in the glass's tone, and its CSS look where glass is not drawn. A frost over the whole face
+   (frostMix 1, frostEdge 1, no droplets) is now a clipped `BackdropFilter` blur beneath the glass,
+   and the shader reads the blurred picture once a pixel; only in the rim band, where the bend moves
+   what the frost reaches by half a pixel or more, does it smear the bent picture with 12 single
+   reads (`uPreBlur`), as the original's frost of the bent picture does. Checked against the
+   site's Card demo under reduced motion (2× crops of the stage): the frost within 2 levels (p95)
+   in light and dark, the rims within 7–9 (the shader's frost: 5–6), the plain look within 2. The
+   dark rims sit one device pixel lower than the site's: the site's stage lies at a fractional y.
+   Cost on this Mac (Metal System Trace, 16 cards stacked over the stage) is within noise either
+   way: its GPU is barely busy. The phone measurement is left for step 34
+   (`GLASS_SHADER_FROST=true` switches back to the shader's frost). Surfaces with frostMix 0.89 or
+   frostEdge 1.15 (popup, dialog, toast, accordion) still frost in the shader: step 34 too.*
 10. **Tabs** (`glass-tabs.tsx`, `glass-lens.tsx`). A segmented control whose selection travels as a lens.
     The selected label rides on the lens (the original's front layer, as a widget over the glass).
 11. **Button Group** (`glass-button-group.tsx`). Several buttons in one body of glass that swells as a whole.

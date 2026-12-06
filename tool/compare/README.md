@@ -27,6 +27,12 @@ The example's capture can also press a point (`PRESS_AT=x,y`, logical px) and ho
 its first row a choice: the site's side is captured by hiding the demo's moving rows and marking
 that row `data-glass-item` before the press (`DARK=1 node choice.mjs OUT_DIR`).
 
+`SCENE=card` is the whole Card demo under reduced motion (its rows of colour still), the stage at
+the top-left: `node card.mjs OUT_DIR` captures the site's stage (`DARK=1`, `NOGL=1` as above; the
+example's `DARK=true`, `PLAIN=true`). Build the example with `GLASS_SHADER_FROST=true` to frost in
+the shader, as the original does, instead of in a blur pass of its own; `STRESS=n` stacks n more
+cards over the stage, and `STATS_MS` lengthens what `GLASS_STATS` watches.
+
 On Android, `android_screen.sh opengles|vulkan OUT.png [defines]` runs the example with that
 Impeller backend on the connected device or emulator and saves a screenshot: the two should
 match (they do within 2 levels on the compare and droplet scenes).
