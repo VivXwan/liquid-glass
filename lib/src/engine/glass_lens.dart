@@ -242,7 +242,6 @@ class GlassLens {
     ui.FragmentShader shader, {
     required ui.Offset origin,
     required double dpr,
-    bool flipY = false,
     List<double> near = const [],
     List<double> late = const [],
   }) {
@@ -256,7 +255,6 @@ class GlassLens {
 
     set(UniformLayout.uOrigin, [origin.dx, origin.dy]);
     set(UniformLayout.uCanvas, [width * dpr, height * dpr]);
-    set(UniformLayout.uFlipY, [flipY ? 1 : 0]);
     set(UniformLayout.uCenter, [cx / unit, cy / unit]);
     set(UniformLayout.uHalf, [math.max(hx / unit, 0.5), math.max(hy / unit, 0.5)]);
     set(UniformLayout.uLightDir, [math.cos(lightAim), math.sin(lightAim)]);

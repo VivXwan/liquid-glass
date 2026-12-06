@@ -99,8 +99,16 @@ Each step names its source in the original (`src/components/liquid-glass/`).
    WebGL off (the Button props demo): fills, lines and shadows within 1 level; the frost over
    colour within 6. Reduced motion was done with each feature; GlassButton has had its semantics,
    focus ring and keys since step 1, and GlassChoice chooses with Space and Enter (step 5).*
-7. **Android OpenGL ES.** Flip y (`uFlipY`) when the backend needs it, and check on an emulator with
+7. ✅ **Android OpenGL ES.** Flip y (`uFlipY`) when the backend needs it, and check on an emulator with
    OpenGL ES forced.
+   *Done, without a flip. ImageFilter.shader's docs say a shader must flip y on OpenGL ES, but
+   Impeller hands a backdrop filter its texture the right way up there: on an Android 37 emulator
+   (Flutter 3.47.8), flipped, the glass reads the wrong part of the screen (the tint row's orange
+   discs vanish); unflipped, OpenGL ES draws the compare and droplet scenes as Vulkan does,
+   within 2 levels, on screen and offscreen alike. `uFlipY` is gone from the shader and the
+   uniform layout; macOS draws pixel for pixel as before. `tool/compare/android_screen.sh`
+   repeats the check. (The compare scene is wider than a phone and overflows there: it is laid
+   out to match the site's crop.)*
 
 ### Part B: components on the main shader, simplest first
 
