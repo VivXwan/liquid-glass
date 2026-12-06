@@ -1,0 +1,102 @@
+// The look and the motion of Liquid Glass UI, as its engine sets them
+// (https://github.com/bilalgursen/liquid-glass, engine.ts and glass-layer.tsx, MIT).
+// These values are the look: change them only to match the original.
+
+/// A damped spring's constants: `omega` is its speed (rad/s), `zeta` its damping ratio.
+class SpringSpec {
+  const SpringSpec(this.omega, this.zeta);
+  final double omega;
+  final double zeta;
+}
+
+/// Every spring the kit uses (engine.ts `SPRINGS`).
+abstract final class Springs {
+  static const press = SpringSpec(16, 0.6);
+  static const hoverX = SpringSpec(17, 0.42);
+  static const hoverY = SpringSpec(12, 0.34);
+  static const dropletOut = SpringSpec(5, 0.72);
+  static const dropletIn = SpringSpec(13, 0.7);
+  static const budBody = SpringSpec(9, 0.6);
+  static const budOut = SpringSpec(10.8, 0.75);
+  static const budIn = SpringSpec(31.46, 1);
+  static const slide = SpringSpec(14, 0.75);
+  static const drag = SpringSpec(40, 0.999);
+}
+
+/// The shading is designed for a lens this many units tall (engine.ts `DESIGN_HEIGHT`).
+const double designHeight = 120;
+
+/// How a button swells (glass-layer.tsx).
+abstract final class Swell {
+  static const pressScale = 1.08;
+  static const hoverScale = 1.04;
+  static const hoverGrow = 0.08;
+  static const maxGrowPx = 6.0;
+}
+
+/// The light a press lets into a button (engine.ts `GLOW`, and `GLOW_SMALL` for small ones).
+class GlowTune {
+  const GlowTune({
+    this.amount = 3.55,
+    this.stack = 3,
+    this.reach = 1.65,
+    this.spread = 3,
+    this.hold = 0.2,
+    this.riseSpeed = 60,
+    this.fadeSpeed = 5.5,
+    this.spreadSpeed = 5,
+  });
+  final double amount, stack, reach, spread, hold, riseSpeed, fadeSpeed, spreadSpeed;
+
+  static const regular = GlowTune();
+  static const small = GlowTune(reach: 0.7, spread: 0.7, riseSpeed: 24);
+
+  /// Between the two sets, `small` of the way (0–1).
+  static GlowTune mixed(double small) {
+    double l(double a, double b) => a + (b - a) * small;
+    return GlowTune(
+      amount: l(regular.amount, GlowTune.small.amount),
+      stack: l(regular.stack, GlowTune.small.stack),
+      reach: l(regular.reach, GlowTune.small.reach),
+      spread: l(regular.spread, GlowTune.small.spread),
+      hold: l(regular.hold, GlowTune.small.hold),
+      riseSpeed: l(regular.riseSpeed, GlowTune.small.riseSpeed),
+      fadeSpeed: l(regular.fadeSpeed, GlowTune.small.fadeSpeed),
+      spreadSpeed: l(regular.spreadSpeed, GlowTune.small.spreadSpeed),
+    );
+  }
+}
+
+/// White laid over glass under a press (engine.ts `LIGHT`).
+abstract final class PressLight {
+  static const strength = 0.3;
+  static const strengthDark = 0.16;
+  static const press = 1.0;
+  static const size = 0.9;
+  static const sizeMin = 36.0;
+  static const sizeMax = 180.0;
+  static const rise = 0.24;
+  static const riseBounce = 0.2;
+  static const fade = 0.42;
+}
+
+/// What the rim of clear glass mirrors of the page around it (engine.ts `MIRROR`).
+abstract final class Mirror {
+  static const line = 1.0;
+  static const band = 0.7;
+  static const depth = 0.58;
+  static const fall = 1.0;
+  static const soft = 1.0;
+  static const gain = 1.8;
+  static const dim = 0.65;
+  static const under = 0.08;
+  static const underFull = 0.24;
+  static const reach = 0.55;
+  static const reachMin = 24.0;
+  static const reachMax = 96.0;
+  static const near = 0.25;
+  static const mid = 0.35;
+  static const far = 0.4;
+  static const bounce = 0.6;
+  static const tint = 1.0;
+}

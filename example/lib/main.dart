@@ -1,0 +1,439 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:liquid_glass_ui/liquid_glass_ui.dart';
+
+import 'compare.dart';
+import 'scroll.dart';
+
+/// Capture mode, for checking the look without a person at the screen:
+///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
+/// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
+/// the path) and quits. Options, each a --dart-define:
+///   SCENE=demo|compare|scroll   which scene (default demo)
+///   PRESS=label                 hold a press on the button whose Text is `label`
+///   SCROLL=px | anim:px         scroll the scroll scene this far before the capture (anim:
+///                               captures halfway through an animated scroll)
+///   CAPTURE_DPR=2               the pixel ratio of the capture (the glass is drawn for it)
+///   GLASS_STATS=true            instead of a PNG, print frame times and the glass's own cost
+///                               (build with --profile for real numbers; GLASS_NOCACHE=true to compare)
+const _capture = String.fromEnvironment('CAPTURE');
+const _scene = String.fromEnvironment('SCENE', defaultValue: 'demo');
+const _press = String.fromEnvironment('PRESS');
+const _scroll = String.fromEnvironment('SCROLL');
+const _captureDpr = String.fromEnvironment('CAPTURE_DPR', defaultValue: '2');
+
+void main() => runApp(const DemoApp());
+
+final _scrollController = ScrollController();
+
+class DemoApp extends StatelessWidget {
+  const DemoApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget scene = switch (_scene) {
+      'compare' => const CompareScene(),
+      'scroll' => ScrollScene(controller: _scrollController),
+      _ => const GlassScope(child: DemoPage()),
+    };
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        scaffoldBackgroundColor: const Color(0xFFFAFAFA),
+        useMaterial3: true,
+      ),
+      home: _capture.isEmpty ? scene : _Capture(child: scene),
+    );
+  }
+}
+
+/// Draws [child] for a fixed pixel ratio and captures it (see the options above).
+class _Capture extends StatefulWidget {
+  const _Capture({required this.child});
+  final Widget child;
+
+  @override
+  State<_Capture> createState() => _CaptureState();
+}
+
+class _CaptureState extends State<_Capture> {
+  final _key = GlobalKey();
+  final double _dpr = double.parse(_captureDpr);
+
+  @override
+  void initState() {
+    super.initState();
+    _run();
+  }
+
+  final _timings = <FrameTiming>[];
+
+  Future<void> _run() async {
+    await GlassProgram.load();
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!mounted) return;
+    if (GlassStats.enabled) {
+      GlassStats.calls = GlassStats.reused = GlassStats.micros = 0;
+      SchedulerBinding.instance.addTimingsCallback(_timings.addAll);
+    }
+    if (_scroll.startsWith('anim:')) {
+      // Mid-flight: the capture is taken while the list is still moving.
+      unawaited(
+        _scrollController.animateTo(
+          double.parse(_scroll.substring(5)),
+          duration: const Duration(milliseconds: 800),
+          curve: Curves.linear,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 380));
+    } else if (_scroll.isNotEmpty) {
+      _scrollController.jumpTo(double.parse(_scroll));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (!mounted) return;
+    if (_press.isNotEmpty) {
+      final found = _findText(context, _press);
+      if (found != null) {
+        final box = found.findRenderObject()! as RenderBox;
+        final at = box.localToGlobal(box.size.center(Offset.zero));
+        // As a mouse does it: it comes over the button (hover), then presses.
+        GestureBinding.instance.handlePointerEvent(
+          PointerAddedEvent(position: at, kind: PointerDeviceKind.mouse),
+        );
+        GestureBinding.instance.handlePointerEvent(
+          PointerHoverEvent(position: at, kind: PointerDeviceKind.mouse),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        GestureBinding.instance.handlePointerEvent(
+          PointerDownEvent(
+            position: at,
+            pointer: 99,
+            kind: PointerDeviceKind.mouse,
+            buttons: kPrimaryMouseButton,
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+      }
+    }
+    if (GlassStats.enabled) {
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      final n = _timings.length;
+      double avg(Duration Function(FrameTiming) f) =>
+          n == 0 ? 0 : _timings.map((t) => f(t).inMicroseconds).reduce((a, b) => a + b) / n / 1000;
+      stdout.writeln('frames $n, build ${avg((t) => t.buildDuration).toStringAsFixed(2)} ms, '
+          'raster ${avg((t) => t.rasterDuration).toStringAsFixed(2)} ms; glass: ${GlassStats.calls} calls, '
+          '${GlassStats.reused} reused, ${(GlassStats.micros / (GlassStats.calls == 0 ? 1 : GlassStats.calls)).toStringAsFixed(1)} µs each, '
+          '${(GlassStats.micros / (n == 0 ? 1 : n) / 1000).toStringAsFixed(3)} ms per frame');
+      exit(0);
+    }
+    final boundary =
+        _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: _dpr);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final out = File('${Directory.systemTemp.path}/$_capture');
+    await out.writeAsBytes(bytes!.buffer.asUint8List());
+    stdout.writeln(
+      'captured ${out.path} (${image.width}x${image.height}), shader: ${GlassProgram.program != null}',
+    );
+    exit(0);
+  }
+
+  Element? _findText(BuildContext context, String text) {
+    Element? found;
+    void visit(Element e) {
+      if (found != null) return;
+      final w = e.widget;
+      if (w is Text && w.data == text) {
+        found = e;
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The glass is drawn for the capture's pixel ratio, not the screen's.
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(devicePixelRatio: _dpr),
+      child: RepaintBoundary(key: _key, child: widget.child),
+    );
+  }
+}
+
+class DemoPage extends StatelessWidget {
+  const DemoPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Liquid Glass — phase 0',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 28),
+            _Row(
+              prop: 'material',
+              children: [
+                GlassButton(
+                  size: GlassButtonSize.lg,
+                  onPressed: () {},
+                  child: const Text('Clear'),
+                ),
+                GlassButton(
+                  size: GlassButtonSize.lg,
+                  material: GlassMaterial.tinted,
+                  color: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white,
+                  onPressed: () {},
+                  child: const Text('Save'),
+                ),
+                GlassButton(
+                  size: GlassButtonSize.lg,
+                  material: GlassMaterial.tinted,
+                  color: const Color(0xFFE11D48),
+                  foregroundColor: Colors.white,
+                  onPressed: () {},
+                  child: const Text('Delete'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 36),
+            _Row(
+              prop: 'tint',
+              children: [
+                for (final t in [0.0, 0.25, 0.5, 0.75, 1.0])
+                  Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 64,
+                        height: 64,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFFF6B35),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      GlassButton(tint: t, onPressed: () {}, child: Text('$t')),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 36),
+            _Row(
+              prop: 'size',
+              children: [
+                for (final s in GlassButtonSize.values)
+                  GlassButton(
+                    size: s,
+                    onPressed: () {},
+                    icon: const Icon(Icons.arrow_forward),
+                    child: Text(s.name),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 36),
+            const Text(
+              'Over a picture',
+              style: TextStyle(fontSize: 13, color: Color(0xFF525252)),
+            ),
+            const SizedBox(height: 12),
+            const _Picture(),
+            const SizedBox(height: 36),
+            const _DarkPanel(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.prop, required this.children});
+  final String prop;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 90,
+          child: Text(
+            prop,
+            style: const TextStyle(
+              fontFamily: 'Menlo',
+              fontSize: 12,
+              color: Color(0xFF525252),
+            ),
+          ),
+        ),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: children,
+        ),
+      ],
+    );
+  }
+}
+
+/// Something with edges and colour behind the glass, so the bend shows.
+class _Picture extends StatelessWidget {
+  const _Picture();
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        height: 260,
+        width: 720,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xFF0EA5E9),
+                      Color(0xFF8B5CF6),
+                      Color(0xFFF97316),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Stripes and text: straight lines show refraction best.
+            for (var i = 0; i < 18; i++)
+              Positioned(
+                left: i * 42.0,
+                top: 0,
+                bottom: 0,
+                child: Container(
+                  width: 14,
+                  color: Colors.white.withValues(alpha: 0.35),
+                ),
+              ),
+            const Positioned(
+              left: 24,
+              top: 20,
+              child: Text(
+                'Glass that bends the page.',
+                style: TextStyle(
+                  fontSize: 40,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            const Positioned(
+              left: 30,
+              top: 80,
+              child: Icon(
+                Icons.wb_sunny_rounded,
+                size: 120,
+                color: Color(0xFFFDE047),
+              ),
+            ),
+            Positioned(
+              left: 60,
+              top: 120,
+              child: Row(
+                spacing: 14,
+                children: [
+                  GlassButton(
+                    size: GlassButtonSize.xl,
+                    onPressed: () {},
+                    child: const Text('Over stripes'),
+                  ),
+                  GlassButton(
+                    size: GlassButtonSize.lg,
+                    tint: 0,
+                    onPressed: () {},
+                    child: const Text('Clear 0'),
+                  ),
+                  GlassButton(
+                    size: GlassButtonSize.lg,
+                    borderRadius: 12,
+                    tint: 0.2,
+                    onPressed: () {},
+                    icon: const Icon(Icons.add),
+                    child: const Text('Corners'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DarkPanel extends StatelessWidget {
+  const _DarkPanel();
+
+  @override
+  Widget build(BuildContext context) {
+    const dark = Color(0xFF0A0A0A);
+    return GlassScope(
+      surface: dark,
+      child: Container(
+        width: 720,
+        padding: const EdgeInsets.all(28),
+        decoration: BoxDecoration(
+          color: dark,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            GlassButton(
+              size: GlassButtonSize.lg,
+              onPressed: () {},
+              child: const Text('Dark page'),
+            ),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(
+                color: Color(0xFF22C55E),
+                shape: BoxShape.circle,
+              ),
+            ),
+            GlassButton(
+              size: GlassButtonSize.lg,
+              onPressed: () {},
+              child: const Text('Beside green'),
+            ),
+            GlassButton(
+              size: GlassButtonSize.lg,
+              material: GlassMaterial.tinted,
+              color: Colors.white,
+              onPressed: () {},
+              child: const Text('White'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

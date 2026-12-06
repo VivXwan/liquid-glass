@@ -1,0 +1,18 @@
+import { chromium } from 'playwright'
+// crop.mjs URL OUT x y w h [press-index]
+const [url, out, x, y, w, h, press] = process.argv.slice(2)
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
+const page = await browser.newPage({ viewport: { width: 1100, height: 900 }, deviceScaleFactor: 2 })
+await page.goto(url, { waitUntil: 'networkidle' })
+await page.evaluate((top) => window.scrollTo(0, top - 200), +y)
+await page.waitForTimeout(2000)
+if (press !== undefined) {
+  const r = await page.evaluate((i) => { const b = document.querySelectorAll('[data-glass-host]')[i].getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] }, +press)
+  await page.mouse.move(r[0], r[1])
+  await page.mouse.down()
+  await page.waitForTimeout(450)
+}
+const sy = await page.evaluate(() => scrollY)
+console.log('ready', await page.evaluate(() => document.querySelectorAll('[data-glass-ready]').length))
+await page.screenshot({ path: out, clip: { x: +x, y: +y - sy, width: +w, height: +h } })
+await browser.close()

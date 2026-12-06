@@ -1,0 +1,142 @@
+# liquid_glass_ui: plan
+
+A Flutter port of [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) (React + WebGL2, MIT, v3.0),
+matching its look exactly, plus extras that suit Flutter apps.
+
+## How the port works
+
+- **Shader:** `shaders/liquid_glass.frag` is the original's lens shader from `engine.ts`, with its constants kept.
+  It runs as a backdrop filter (`ImageFilter.shader`), so it reads the real pixels behind the glass. The original
+  has to repaint the page into a canvas to do that (`dom-snapshot.ts`).
+- **Shader inputs:** the original's 70 inputs are packed into 8 `mat4`s, because Metal allows 31 buffer slots.
+  `tool/gen_uniforms.py` writes both `shaders/uniforms.glsl` and `lib/src/engine/uniform_layout.g.dart`.
+- **Motion:** springs and constants come from `engine.ts` (`SPRINGS`, `GLOW`, `LIGHT`, `MIRROR`…) in
+  `lib/src/engine/constants.dart`.
+
+## Done: phase 0 (spike)
+- [x] Shader compiles and runs on macOS (Impeller/Metal).
+- [x] `GlassButton` (clear and tinted, sizes, tint, corners) over a picture, a light page and a dark page.
+- [x] Hover swell, press swell, press glow and press light, cursor rim light, rim reflection of what lies around it (not yet of glass painted after it, see *).
+- [x] Capture mode in the example (`--dart-define=CAPTURE=name.png`) for screenshot checks.
+- [x] Side-by-side check against the site's Button demo (tool/compare): rest and press match.
+      Remaining differences: the font (the site uses Geist) and the two items marked * below.
+- [x] Glass that moves without repainting (ListView items, cached subtrees, animated transforms):
+      the glass works out its position and scale as each frame's scene is built, not at paint time.
+
+## Steps
+
+You test the example app once the whole port is done. Until then, every step is checked here before
+the next one starts:
+
+- **Look:** each component has a scene in the example that rebuilds its docs demo. It is captured at
+  rest and in each state (hover, press, open, dragged), next to the same states on the site (`tool/compare`).
+- **Behaviour:** widget tests for state, callbacks, keyboard and semantics; unit tests for springs and geometry.
+- **Cost:** `GLASS_STATS` in a profile build, compared with the numbers above.
+
+Each step names its source in the original (`src/components/liquid-glass/`).
+
+### Part A: finish the engine (everything after it depends on these)
+
+1. **Restructure the engine for reuse** (`glass-layer.tsx`). Split today's `GlassButton` into a
+   `GlassLayer` widget that turns any child into glass: material, tint, swell, press light, droplets and
+   corners. The button is then a thin wrapper, as in the original. Add `GlassTone`, so the label turns
+   light or dark with the glass, and `GlassSwap`, which brings a new label in letter by letter out of a blur.
+2. **Groups and neighbours** (`engine.ts` COHESION, MIRROR). Add a `GlassGroup` that knows every glass in it,
+   where it is and what colour it is. It does two things:
+   - rims mirror glass painted after them (closes the Clear/Save difference);
+   - glass within reach melts into its neighbours (`uNear*` back as numbered `mat4` slots, 4 at most).
+3. **Droplets and blobs** (`uDrops`, `uBlob`, BUD, GOOEY). Up to 4 droplets that bud off a body, and a
+   second rounded box joined by a neck that stretches and snaps. Many later components need these.
+4. **Pull** (PULL). A held button follows the pointer through a rubber band, stretches along the pull and
+   swings back like gel. It can be turned off per button.
+5. **Light of a choice and a surface** (GLOW `select`, `cover`, halo). The light that fills a surface as it
+   opens, and the softer light around an option chosen in it.
+6. **Fallbacks and accessibility.** Reduced motion freezes springs at their targets. Reduced transparency,
+   no Impeller (web) or a shader that fails to load gives the original's plain CSS look. Semantics and
+   keyboard focus on every glass control.
+7. **Android OpenGL ES.** Flip y (`uFlipY`) when the backend needs it, and check on an emulator with
+   OpenGL ES forced.
+
+### Part B: components on the main shader, simplest first
+
+8. **Badge** (`glass-badge.tsx`). A small glass pill with its text flowing through the lens.
+9. **Card** (`glass-card.tsx`). Frosted glass with a blur. This is where the blur moves to its own pass
+   (a blur filter before the shader), because 32 × 4 reads per pixel is too slow on phones.
+10. **Tabs** (`glass-tabs.tsx`, `glass-lens.tsx`). A segmented control whose selection travels as a lens.
+    The selected label rides on the lens (the original's front layer, as a widget over the glass).
+11. **Button Group** (`glass-button-group.tsx`). Several buttons in one body of glass that swells as a whole.
+12. **Action Button** (`glass-action-button.tsx`). An arrow that floats apart as a droplet and melts back
+    when pressed; it stays pending while its async action runs.
+13. **Slide to Confirm** (`glass-slide-to-confirm.tsx`). A glass thumb dragged along a track; it springs back
+    if let go early and runs the action at the end.
+
+### Part C: the controls' own lens
+
+14. **Port the controls' shader** (`controls/glass/runtime.ts`, `physics.ts`, `tokens.ts`). The slider,
+    switch and checkbox use a second lens shader (from a hero slider, no longer on three.js), with
+    its own physics for a lens that swells while held. It becomes `shaders/control_lens.frag`, run
+    over the real backdrop like the main one.
+15. **Slider** (`RangeSlider.tsx`): a small pill at rest that opens into a wide lens while held.
+16. **Switch** (`Switch.tsx`): a knob that swells into a clear lens as it crosses the track.
+17. **Checkbox** (`Checkbox.tsx`): the box and its mark always seen through a cap of glass.
+
+### Part D: surfaces that grow out of their button
+
+18. **GlassPopup** (`glass-popup.tsx`). The shared building block: a surface swells out of its button as
+    one body of glass, holds on by a neck that thins and snaps, and closes by the same motion backwards.
+    It sits in Flutter's overlay, positioned by the anchor, and keeps both as one glass shape.
+19. **Select** (`glass-select.tsx`).
+20. **Dropdown Menu** (`glass-dropdown-menu.tsx`), opening from a button or a whole Button Group.
+21. **Popover** (`glass-popover.tsx`). The button lets go of its label and unfolds into the surface.
+22. **Menu** (`glass-menu.tsx`). Submenus, checkbox and radio items, groups and shortcuts; it pours
+    towards the side the menu lies on.
+23. **Dialog** (`glass-dialog.tsx`). A frosted pane that rises over a dimmed page and keeps the focus.
+24. **Search** (`glass-search.tsx`). Its layers bud off the empty field as droplets and melt back as you
+    type; the field grows down into results (sync or async).
+
+### Part E: choreography
+
+25. **Accordion** (`glass-accordion.tsx`). Pills that grow into cards while the others make room, with
+    up and down buttons; also a block of tiles that part.
+26. **Page ripple** (`glass-gather.ts`). The page leans in towards a point, lets go, and a ripple runs out.
+    A full-screen backdrop shader of its own.
+27. **Toast** (`glass-toast.tsx`). It arrives out of that ripple; toasts stack, open into a list under
+    glass buttons, and are swiped away.
+28. **Sweep** (`glass-sweep.ts`, `glass-wave-model.ts`, `glass-wave-renderer.ts`). A wave of colour crosses
+    the screen, bending and blurring the page, and the next page is behind it. It becomes a page
+    transition (`GlassSweepRoute` and a `sweepTo()` call). The wave is Jakub Antalik's Distortion Waves (MIT):
+    its notice joins THIRD_PARTY_NOTICES.md.
+
+### Part F: extras
+
+29. **`GlassTheme`** (a `ThemeExtension`) and presets: clear, frosted, tinted, iOS-like. It also sets the
+    page colour, so a `GlassScope` is only needed where a panel differs.
+30. **Haptics** on snaps, toggles, a confirmed slide and a press, off with one switch in the theme.
+31. **`GlassNavigationBar` and `GlassTabBar`**, built from Tabs and Button Group, for the bottom of an app.
+32. **Glass across routes.** A glass shape that morphs from one screen into the next, Hero-style, using
+    the popup's morph.
+33. **Tuner screen** in the example (after the site's `glass-tuner.tsx`): sliders for every look value,
+    live, with the settings to copy out.
+
+### Part G: performance, then release
+
+34. **Performance pass.** Fewer backdrop reads in the rim reflection (72 per rim pixel today),
+    `BackdropGroup` sharing, a lower-quality mode for slow devices and low-power mode. Profile on a
+    mid-range Android phone and an older iPhone.
+35. **The example app.** One screen per component that rebuilds its docs demo, plus a full screen built
+    from them (after the site's "Building a screen"). This is the app you test.
+36. **Release.** Golden tests from the compare scenes, API docs, README, CHANGELOG, then pub.dev
+    (the name `liquid_glass_ui` to be checked).
+
+### Measured so far
+Working out each glass's place per frame costs 4–16 µs per glass (about 0.1 ms a frame for 8–18 glass),
+and unchanged glass reuses its last filter. The real cost is the shader on the GPU: about 1 ms a frame
+for 8 glass while scrolling (macOS, profile build, `GLASS_STATS`).
+
+### On hold
+- Tilt lighting from the gyroscope.
+
+## Known limits
+- **Web:** `ImageFilter.shader` needs Impeller, which Flutter web does not use, so web gets the plain fallback.
+- **Mip levels:** Flutter shaders cannot read mip levels, so the original's slight blur of clear glass
+  (`blurCenter`/`blurEdge`) is a small box of taps. Close, but not bit-exact.

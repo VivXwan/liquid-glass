@@ -1,0 +1,215 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'constants.dart';
+import 'spring.dart';
+import 'uniform_layout.g.dart';
+
+/// An RGB colour, each channel 0–1.
+typedef Rgb = ({double r, double g, double b});
+
+Rgb rgbOf(ui.Color c) => (r: c.r, g: c.g, b: c.b);
+double luminanceOf(Rgb c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+Rgb mixRgb(Rgb a, Rgb b, double t) => (r: lerp(a.r, b.r, t), g: lerp(a.g, b.g, t), b: lerp(a.b, b.b, t));
+
+/// The refraction of clear glass (engine.ts `GlassLens.refraction`).
+class GlassRefraction {
+  const GlassRefraction({
+    required this.refract,
+    this.magnify = 0,
+    this.dispersion = 0.12,
+    this.blurCenter = 0.35,
+    this.blurEdge = 2.2,
+    this.frost = 0.6,
+    this.blur = 0,
+    this.blurMix = 1,
+    this.radial,
+    this.bezel,
+  });
+  final double refract, magnify, dispersion, blurCenter, blurEdge, frost, blur, blurMix;
+
+  /// Radial bend: a fraction of the viewport (0.065 on the original's card).
+  final double? radial;
+
+  /// Bezel bend: (depth, bend, zoom, split, shine), lengths in logical px.
+  final ({double depth, double bend, double zoom, double split, double shine})? bezel;
+}
+
+/// A press's light (engine.ts `GlassLens.glow`): centre from the body's centre and reach in px.
+class GlassGlow {
+  const GlassGlow({required this.x, required this.y, required this.r, required this.amount});
+  final double x, y, r, amount;
+}
+
+/// One frame of one glass shape (engine.ts `GlassLens`). Lengths are logical px on screen;
+/// the origin is the canvas's top-left.
+class GlassLens {
+  GlassLens({
+    required this.width,
+    required this.height,
+    required this.unit,
+    required this.cx,
+    required this.cy,
+    required this.hx,
+    required this.hy,
+    required this.radius,
+    this.corners,
+    this.bodyX = 0,
+    required this.bevel,
+    this.band,
+    required this.shadow,
+    required this.shadowSoftness,
+    required this.shadowOffset,
+    this.shadowFlush = false,
+    this.strength = 1,
+    required this.color,
+    required this.surface,
+    this.edgeClear = 0.2,
+    this.border,
+    this.borderAlpha = 1,
+    this.borderWidth = 1,
+    this.refraction,
+    this.mirrorHeight,
+    this.lightAim = -math.pi / 2,
+    this.lightMix = 0,
+    this.glow,
+    this.light,
+  });
+
+  final double width, height, unit, cx, cy, hx, hy, radius;
+  final List<double>? corners;
+  final double bodyX, bevel;
+  final double? band;
+  final double shadow, shadowSoftness, shadowOffset;
+  final bool shadowFlush;
+  final double strength;
+  final Rgb color, surface;
+  final double edgeClear;
+  final Rgb? border;
+  final double borderAlpha, borderWidth;
+  final GlassRefraction? refraction;
+
+  /// The glass's own height at rest, when its rim mirrors the page around it (clear glass).
+  final double? mirrorHeight;
+
+  /// Cursor light: the angle it comes from, and how much the rim leans towards it.
+  final double lightAim, lightMix;
+  final GlassGlow? glow;
+
+  /// The light of a press (uLight): centre from the body's centre, radius, how white.
+  final ({double x, double y, double r, double amount})? light;
+
+  /// Writes this frame into [shader], each value where liquid_glass.frag reads it
+  /// (see [UniformLayout]). [origin] is the canvas's top-left in the backdrop texture, in
+  /// physical px.
+  void write(ui.FragmentShader shader, {required ui.Offset origin, required double dpr, bool flipY = false}) {
+    final u = Float32List(UniformLayout.floatCount);
+    void set(int at, List<double> values) => u.setAll(at, values);
+
+    final r = refraction;
+    final clear = r == null ? 0.0 : clamp01((1 - r.frost) / 0.4);
+    final mirror = strength * clear;
+    final reached = mirrorHeight == null
+        ? 0.0
+        : clamp01(mirrorHeight! * Mirror.reach, Mirror.reachMin, math.max(Mirror.reachMin, Mirror.reachMax));
+
+    set(UniformLayout.uOrigin, [origin.dx, origin.dy]);
+    set(UniformLayout.uCanvas, [width * dpr, height * dpr]);
+    set(UniformLayout.uFlipY, [flipY ? 1 : 0]);
+    set(UniformLayout.uCenter, [cx / unit, cy / unit]);
+    set(UniformLayout.uHalf, [math.max(hx / unit, 0.5), math.max(hy / unit, 0.5)]);
+    set(UniformLayout.uLightDir, [math.cos(lightAim), math.sin(lightAim)]);
+
+    final bezel = r?.bezel;
+    final bandOf = r == null ? 0.0 : (bezel != null ? bezel.depth / unit : (band ?? 0));
+    set(UniformLayout.uUnit, [unit * dpr]);
+    set(UniformLayout.uDevicePx, [1 / (unit * dpr)]);
+    set(UniformLayout.uCssPx, [1 / unit]);
+    set(UniformLayout.uBevel, [math.max(bevel, 2)]);
+    set(UniformLayout.uBodyX, [bodyX / unit]);
+    set(UniformLayout.uBand, [bandOf]);
+
+    final rad = math.max(0.0, math.min(radius, math.min(hx - 0.5, hy - 0.5)) / unit);
+    double field(double c) => math.min(math.max(c, bandOf), math.max(0.0, (math.min(hx, hy) - 0.5) / unit));
+    final cs = corners == null
+        ? [rad, rad, rad, rad]
+        : corners!.map((c) => math.max(0.0, math.min(c, math.min(hx - 0.5, hy - 0.5)) / unit)).toList();
+    set(UniformLayout.uCorners, cs);
+    set(UniformLayout.uFieldCorners, cs.map(field).toList());
+
+    // Droplets and blobs come in phase 1; uBlobFade's reach defaults to 0.5.
+    set(UniformLayout.uBlobFade, [0, 0.5]);
+
+    set(UniformLayout.uRim, [0.55 * strength]);
+    set(UniformLayout.uCaustic, [0.08 * strength]);
+    set(UniformLayout.uInner, [0.1 * strength]);
+    set(UniformLayout.uTopRefl, [0.3 * strength]);
+    set(UniformLayout.uTopBase, [0.02 * strength]);
+    set(UniformLayout.uRimWidth, [1]);
+    set(UniformLayout.uFresnel, [0.02]);
+    set(UniformLayout.uShadow, [shadow * strength]);
+    set(UniformLayout.uShadowSoft, [shadowSoftness]);
+    set(UniformLayout.uShadowOffset, [shadowOffset]);
+    set(UniformLayout.uShadowFlush, [shadowFlush ? 1 : 0]);
+    set(UniformLayout.uLightMix, [lightMix]);
+    set(UniformLayout.uEdgeClear, [edgeClear]);
+
+    set(UniformLayout.uSurface, [surface.r, surface.g, surface.b]);
+    set(UniformLayout.uColor, [color.r, color.g, color.b]);
+    final bc = border ?? color;
+    set(UniformLayout.uBorder, [bc.r, bc.g, bc.b]);
+    set(UniformLayout.uBorderWidth, [border != null ? borderWidth / unit : 0]);
+    set(UniformLayout.uBorderAlpha, [clamp01(borderAlpha)]);
+    set(UniformLayout.uOutline, [color.r, color.g, color.b, 0]);
+
+    set(UniformLayout.uTextured, [r != null ? 1 : 0]);
+    set(UniformLayout.uRefract, [r?.refract ?? 0]);
+    set(UniformLayout.uMag, [r?.magnify ?? 0]);
+    set(UniformLayout.uDisp, [r?.dispersion ?? 0]);
+    set(UniformLayout.uBlurCenter, [r?.blurCenter ?? 0]);
+    set(UniformLayout.uBlurEdge, [r?.blurEdge ?? 0]);
+    set(UniformLayout.uBlurShift, [math.log(math.max(unit * dpr / 2.27, 1e-3)) / math.ln2]);
+    set(UniformLayout.uFrost, [r?.frost ?? 0]);
+    set(UniformLayout.uFrostBlur, [math.max(0.0, r?.blur ?? 0) / unit]);
+    set(UniformLayout.uFrostMix, [clamp01(r?.blurMix ?? 1)]);
+    set(UniformLayout.uFrostEdge, [1]);
+    set(UniformLayout.uSaturation, [1]);
+    set(UniformLayout.uBendCurve, [1.6]);
+    set(UniformLayout.uEdgeBand, [0.35]);
+    set(UniformLayout.uBezel, [
+      bezel != null ? bezel.depth / unit : 0,
+      bezel != null ? bezel.bend / unit : 0,
+      bezel != null ? bezel.zoom.clamp(0.25, 8).toDouble() : 1,
+      bezel != null ? math.max(0.0, bezel.split) : 0,
+    ]);
+    set(UniformLayout.uBezelShine, [bezel != null ? clamp01(bezel.shine) : 0]);
+
+    final g = glow;
+    set(UniformLayout.uGlow, [(g?.x ?? 0) / unit, (g?.y ?? 0) / unit, (g?.r ?? 0) / unit, math.max(0.0, g?.amount ?? 0)]);
+    set(UniformLayout.uGlowBlob, [1]);
+    final l = light;
+    set(UniformLayout.uLight, l != null ? [l.x / unit, l.y / unit, l.r / unit, l.amount] : [0, 0, 1, 0]);
+
+    set(UniformLayout.uBlobMat, [0, 0, 1.6, 0.35]);
+    set(UniformLayout.uBlobLine, [0, 0, 0, 1]);
+    set(UniformLayout.uBlobLook, [color.r, color.g, color.b, 1]);
+
+    final deep = math.max(0.01, Mirror.depth) *
+        math.max(1.0, math.min(math.min(hx, hy), reached > 0 ? reached : double.infinity)) /
+        unit;
+    final shares = math.max(Mirror.near + Mirror.mid + Mirror.far, 1e-3);
+    set(UniformLayout.uReach, [reached / unit]);
+    set(UniformLayout.uMirror, [clamp01(Mirror.line) * mirror, Mirror.band * mirror, deep, clamp01(Mirror.dim)]);
+    set(UniformLayout.uSeen, [Mirror.near / shares, Mirror.mid / shares, Mirror.far / shares, math.max(0.0, Mirror.gain)]);
+    set(UniformLayout.uBounce, [math.max(0.0, Mirror.bounce), clamp01(Mirror.tint) * clear]);
+    set(UniformLayout.uFall, [math.max(0.05, Mirror.fall)]);
+    set(UniformLayout.uSoft, [math.max(0.0, Mirror.soft) * reached / unit]);
+    set(UniformLayout.uUnder, [math.max(0.0, Mirror.under), math.max(Mirror.under + 1e-3, Mirror.underFull)]);
+
+    // uSize (the first two floats) is set by the engine.
+    for (var i = 2; i < u.length; i++) {
+      shader.setFloat(i, u[i]);
+    }
+  }
+}

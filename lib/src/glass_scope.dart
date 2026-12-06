@@ -1,0 +1,85 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/material.dart';
+
+/// Shared state for the glass below it: where the pointer is (the rim light leans towards it)
+/// and the colour of the surface the glass sits on.
+///
+/// The original reads the surface colour from the page under each glass; Flutter cannot, so a
+/// [GlassScope] says it. Put one at the top of the app, and another inside any panel of a
+/// different colour.
+class GlassScope extends StatefulWidget {
+  const GlassScope({super.key, this.surface, required this.child});
+
+  /// The colour the glass below sits on. Left out: the theme's scaffold background.
+  final Color? surface;
+  final Widget child;
+
+  /// The nearest scope's state, or null outside any scope.
+  static GlassScopeData? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GlassScopeMarker>()?.data;
+
+  /// The surface colour the glass at [context] sits on.
+  static Color surfaceOf(BuildContext context) =>
+      maybeOf(context)?.surface ?? Theme.of(context).scaffoldBackgroundColor;
+
+  @override
+  State<GlassScope> createState() => _GlassScopeState();
+}
+
+class GlassScopeData {
+  GlassScopeData({required this.surface, required this.pointer});
+  final Color surface;
+
+  /// The pointer in global logical px while it is over the app (a mouse or a stylus hovering);
+  /// null when there is none.
+  final ValueNotifier<Offset?> pointer;
+}
+
+class _GlassScopeState extends State<GlassScope> {
+  final ValueNotifier<Offset?> _pointer = ValueNotifier<Offset?>(null);
+  GlassScopeData? _parent;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _parent = context.dependOnInheritedWidgetOfExactType<_GlassScopeMarker>()?.data;
+  }
+
+  @override
+  void dispose() {
+    _pointer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = widget.surface ?? _parent?.surface ?? Theme.of(context).scaffoldBackgroundColor;
+    // A nested scope only changes the surface; the pointer is tracked once, at the top.
+    if (_parent != null) {
+      return _GlassScopeMarker(data: GlassScopeData(surface: surface, pointer: _parent!.pointer), child: widget.child);
+    }
+    return _GlassScopeMarker(
+      data: GlassScopeData(surface: surface, pointer: _pointer),
+      child: MouseRegion(
+        opaque: false,
+        hitTestBehavior: HitTestBehavior.translucent,
+        onHover: (e) => _pointer.value = e.position,
+        onExit: (_) => _pointer.value = null,
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerMove: (e) => _pointer.value = e.kind == PointerDeviceKind.touch ? null : e.position,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassScopeMarker extends InheritedWidget {
+  const _GlassScopeMarker({required this.data, required super.child});
+  final GlassScopeData data;
+
+  @override
+  bool updateShouldNotify(_GlassScopeMarker oldWidget) =>
+      oldWidget.data.surface != data.surface || oldWidget.data.pointer != data.pointer;
+}
