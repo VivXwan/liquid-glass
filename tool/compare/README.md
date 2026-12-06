@@ -52,6 +52,11 @@ action.mjs OUT.png` (`AT=ms` after the click; the site's sweep is turned off). T
 LET_GO2=ms` too. The site's screenshot lands ~100 ms after `AT`, so the pending light looks a
 little stronger in the example at the same number.
 
+`SCENE=slide` is the compact Slide to Confirm demo at (48, 48): `ACTION=drag:dx|release:dx|confirm
+node slide.mjs OUT.png` crops the site's with 48 px around it (`LABEL` picks another demo). The
+example takes `PRESS_AT=96,96 DRAG=dx,0` with `DRAG_HOLD` and `LET_GO` (to confirm, `DRAG=256,0
+DRAG_HOLD=100 LET_GO=800` for pending, `2400` for success).
+
 On Android, `android_screen.sh opengles|vulkan OUT.png [defines]` runs the example with that
 Impeller backend on the connected device or emulator and saves a screenshot: the two should
 match (they do within 2 levels on the compare and droplet scenes).

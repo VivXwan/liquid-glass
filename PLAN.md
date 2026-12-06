@@ -178,8 +178,19 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     idle label as the name and the state as a live region. Compared with the site (its sweep turned
     off, action.mjs) at rest, pending, success, after Start over and plain: they match, the body
     within the few px Geist lays out wider. The sweep (`sweep`) comes with step 28.*
-13. **Slide to Confirm** (`glass-slide-to-confirm.tsx`). A glass thumb dragged along a track; it springs back
+13. ✅ **Slide to Confirm** (`glass-slide-to-confirm.tsx`). A glass thumb dragged along a track; it springs back
     if let go early and runs the action at the end.
+    *Done: `GlassSlideToConfirm` (four sizes; pending, success and error labels, threshold,
+    resetAfter, hint, shimmer, icon, fill colours, bare track, mirror). The thumb is a
+    `GlassCanvas` lens over the track, the label and the fill painted beneath it, so the shader
+    bends what the original's DOM picture holds: frosted white at rest, clear while it moves,
+    stretched by its speed and squashed against the start. The springs, the track's membrane, the
+    fill's bridge, the flick, the draw-in to a ring with the status beside it, the dissolve into
+    the fill's colour and the chevron bending into the check are ported line for line. Keys:
+    arrows in tenths, Page Up/Down, Home, End, Space or Enter held glides it. A screen reader hears
+    a slider with its percentage, and the state as it changes. Compared with the site's compact
+    demo (slide.mjs) at rest, held mid-drag, let go early, pending, success and plain: they match;
+    the let-go and success frames differ only by the two harnesses' timing.*
 
 ### Part C: the controls' own lens
 
