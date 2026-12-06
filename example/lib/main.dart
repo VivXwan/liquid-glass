@@ -19,6 +19,9 @@ import 'scroll.dart';
 ///   SCENE=demo|compare|scroll|droplet   which scene (default demo)
 ///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
+///   DRAG=dx,dy                  then glide the held pointer this far over 200 ms, and hold it there
+///   DRAG_HOLD=ms                how long it is held there before the capture (default 450)
+///   LET_GO=ms                   then let go, and capture this long after
 ///   SCROLL=px | anim:px         scroll the scroll scene this far before the capture (anim:
 ///                               captures halfway through an animated scroll)
 ///   CAPTURE_DPR=2               the pixel ratio of the capture (the glass is drawn for it)
@@ -30,6 +33,9 @@ const _press = String.fromEnvironment('PRESS');
 const _scroll = String.fromEnvironment('SCROLL');
 const _captureDpr = String.fromEnvironment('CAPTURE_DPR', defaultValue: '2');
 const _captureAt = int.fromEnvironment('CAPTURE_AT', defaultValue: 1500);
+const _drag = String.fromEnvironment('DRAG');
+const _dragHold = int.fromEnvironment('DRAG_HOLD', defaultValue: 450);
+const _letGo = int.fromEnvironment('LET_GO', defaultValue: -1);
 
 void main() => runApp(const DemoApp());
 
@@ -126,18 +132,55 @@ class _CaptureState extends State<_Capture> {
             buttons: kPrimaryMouseButton,
           ),
         );
-        await Future<void>.delayed(const Duration(milliseconds: 450));
+        var now = at;
+        if (_drag.isNotEmpty) {
+          final d = _drag.split(',').map(double.parse).toList();
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          // As a hand does it: in steps a frame apart.
+          for (var i = 1; i <= 12; i++) {
+            final next = at + Offset(d[0], d[1]) * (i / 12);
+            GestureBinding.instance.handlePointerEvent(
+              PointerMoveEvent(
+                position: next,
+                delta: next - now,
+                pointer: 99,
+                kind: PointerDeviceKind.mouse,
+                buttons: kPrimaryMouseButton,
+              ),
+            );
+            now = next;
+            await Future<void>.delayed(const Duration(milliseconds: 16));
+          }
+          await Future<void>.delayed(Duration(milliseconds: _dragHold));
+        } else {
+          await Future<void>.delayed(const Duration(milliseconds: 450));
+        }
+        if (_letGo >= 0) {
+          GestureBinding.instance.handlePointerEvent(
+            PointerUpEvent(
+              position: now,
+              pointer: 99,
+              kind: PointerDeviceKind.mouse,
+            ),
+          );
+          await Future<void>.delayed(Duration(milliseconds: _letGo));
+        }
       }
     }
     if (GlassStats.enabled) {
       await Future<void>.delayed(const Duration(milliseconds: 900));
       final n = _timings.length;
-      double avg(Duration Function(FrameTiming) f) =>
-          n == 0 ? 0 : _timings.map((t) => f(t).inMicroseconds).reduce((a, b) => a + b) / n / 1000;
-      stdout.writeln('frames $n, build ${avg((t) => t.buildDuration).toStringAsFixed(2)} ms, '
-          'raster ${avg((t) => t.rasterDuration).toStringAsFixed(2)} ms; glass: ${GlassStats.calls} calls, '
-          '${GlassStats.reused} reused, ${(GlassStats.micros / (GlassStats.calls == 0 ? 1 : GlassStats.calls)).toStringAsFixed(1)} µs each, '
-          '${(GlassStats.micros / (n == 0 ? 1 : n) / 1000).toStringAsFixed(3)} ms per frame');
+      double avg(Duration Function(FrameTiming) f) => n == 0
+          ? 0
+          : _timings.map((t) => f(t).inMicroseconds).reduce((a, b) => a + b) /
+                n /
+                1000;
+      stdout.writeln(
+        'frames $n, build ${avg((t) => t.buildDuration).toStringAsFixed(2)} ms, '
+        'raster ${avg((t) => t.rasterDuration).toStringAsFixed(2)} ms; glass: ${GlassStats.calls} calls, '
+        '${GlassStats.reused} reused, ${(GlassStats.micros / (GlassStats.calls == 0 ? 1 : GlassStats.calls)).toStringAsFixed(1)} µs each, '
+        '${(GlassStats.micros / (n == 0 ? 1 : n) / 1000).toStringAsFixed(3)} ms per frame',
+      );
       exit(0);
     }
     final boundary =

@@ -25,11 +25,36 @@ if (process.env.SETTLE) {
   await page.setViewportSize({ width: 1100, height: 900 })
   await page.waitForTimeout(3000)
 }
+// press-index: the glass host to hold a press on, by its index or by its text. DRAG='dx,dy' then
+// glides the pointer that far over 200 ms and holds it there DRAG_HOLD ms (default 450);
+// LET_GO=ms then lets go and waits that long. (The same as the example's PRESS, DRAG, DRAG_HOLD, LET_GO.)
 if (press !== undefined) {
-  const r = await page.evaluate((i) => { const b = document.querySelectorAll('[data-glass-host]')[i].getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] }, +press)
+  const r = await page.evaluate((p) => {
+    const hosts = [...document.querySelectorAll('[data-glass-host]')]
+    const host = /^\d+$/.test(p) ? hosts[+p] : hosts.filter((h) => h.textContent.trim() === p).sort((a, b) => Math.abs(a.getBoundingClientRect().top) - Math.abs(b.getBoundingClientRect().top))[0]
+    const b = host.getBoundingClientRect()
+    return [b.x + b.width / 2, b.y + b.height / 2]
+  }, press)
   await page.mouse.move(r[0], r[1])
+  await page.waitForTimeout(300)
   await page.mouse.down()
-  await page.waitForTimeout(450)
+  let now = r
+  if (process.env.DRAG) {
+    const [dx, dy] = process.env.DRAG.split(',').map(Number)
+    await page.waitForTimeout(100)
+    for (let i = 1; i <= 12; i++) {
+      now = [r[0] + (dx * i) / 12, r[1] + (dy * i) / 12]
+      await page.mouse.move(now[0], now[1])
+      await page.waitForTimeout(16)
+    }
+    await page.waitForTimeout(+(process.env.DRAG_HOLD ?? 450))
+  } else {
+    await page.waitForTimeout(450)
+  }
+  if (process.env.LET_GO !== undefined) {
+    await page.mouse.up()
+    await page.waitForTimeout(+process.env.LET_GO)
+  }
 }
 const sy = await page.evaluate(() => scrollY)
 console.log('ready', await page.evaluate(() => document.querySelectorAll('[data-glass-ready]').length))

@@ -2,7 +2,8 @@
 
 1. `npm i playwright && npx playwright install chromium` (in a folder of your own; headless, no app installed).
 2. The site: `node crop.mjs https://liquidglass.onemorethink.dev/docs/button web.png 440 1930 520 480 [press-index]`
-   (a 2× crop of the Button props demo; `press-index` holds a press on that glass host).
+   (a 2× crop of the Button props demo; `press-index` holds a press on that glass host, given
+   by its index or by its text, e.g. `"Hold and drag"`).
 3. Flutter: `./shoot.sh OUT_DIR flutter SCENE=compare [PRESS=Clear]` (the same demo at 2×, `example/lib/compare.dart`).
 4. `python3 sbs.py web.png OUT_DIR/flutter.png sbs.png`
 
@@ -13,5 +14,8 @@ Options for `crop.mjs` (environment variables):
 - `EVAL_WAIT=ms`: how long to wait after `EVAL` (default 1000).
 - `HOVER='text'`: rest the pointer on the glass host whose text contains it, then wait
   `HOVER_WAIT` ms (default 2500): the Search demo buds its droplets on hover.
+- `DRAG='dx,dy'`: with a press, glide the pointer that far over 200 ms and hold it there
+  `DRAG_HOLD` ms (default 450); `LET_GO=ms` then lets go and waits that long. The example takes
+  the same as `--dart-define`s (`PRESS="Hold and drag" DRAG=120,40 LET_GO=120`).
 - `SETTLE=1`: resize the viewport by a pixel and back, then wait 3 s, so every glass has
   re-read its surroundings once all of it has drawn.

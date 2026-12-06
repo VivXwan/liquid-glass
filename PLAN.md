@@ -66,8 +66,15 @@ Each step names its source in the original (`src/components/liquid-glass/`).
    own optics, matches the site at 240, 400 and 1300 ms after the buds start: the same
    geometry, and colour within 2 levels. Its icons blurring in one by one belong to Search
    (step 24).*
-4. **Pull** (PULL). A held button follows the pointer through a rubber band, stretches along the pull and
+4. ✅ **Pull** (PULL). A held button follows the pointer through a rubber band, stretches along the pull and
    swings back like gel. It can be turned off per button.
+   *Done: `GlassLayer.pull` and `GlassButton.pull` (default on, only for glass that swells). The
+   innermost glass under the press takes it, and follows the pointer outside itself until it
+   is let go. The host moves and stretches, content and all; the canvas undoes the stretch and
+   the lens draws it, so the glass stays a pill. Its canvas keeps room for the longest stretch.
+   Checked against the site's Button `pull` row (profile build, 2× crops): dragged (120, 40),
+   held, and 120 and 250 ms after letting go, the edges agree within 1 px, and it melts into
+   "Stays put" the same way. A pull costs no more than a press (0.27 ms of glass a frame).*
 5. **Light of a choice and a surface** (GLOW `select`, `cover`, halo). The light that fills a surface as it
    opens, and the softer light around an option chosen in it.
 6. **Fallbacks and accessibility.** Reduced motion freezes springs at their targets. Reduced transparency,

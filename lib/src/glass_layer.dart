@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -71,6 +72,7 @@ class GlassLayer extends StatefulWidget {
     this.optics = const GlassOptics(),
     this.fallback,
     this.droplet = GlassDroplet.none,
+    this.pull = true,
   });
 
   final Widget child;
@@ -117,6 +119,13 @@ class GlassLayer extends StatefulWidget {
   /// The [GlassDrop] in [child] as a gooey droplet: apart from the body, or melted into it.
   /// Changing it animates the split or the merge, and the glass swells once as it does.
   final GlassDroplet droplet;
+
+  /// Hold the glass and drag: it follows the pointer a little way through a rubber band (small
+  /// glass from where it was pressed, larger glass once the pointer is past its edge), stretches
+  /// along the pull and thins across it, and swings back like gel when let go (PULL). The
+  /// innermost glass under the press is pulled, content and all. `false` keeps it in its place;
+  /// glass that does not [swell] is never pulled.
+  final bool pull;
 
   /// What shows where the glass cannot be drawn (no Impeller), and until it first is.
   /// Left out: a plain frosted or filled shape, as the original's CSS look.
@@ -190,6 +199,21 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   // and one asked for while the droplet is still on its way in (it plays once the two are one).
   double _nod = 0;
   bool _nodDue = false;
+
+  // A pull (PULL): how far the glass has come after the pointer that holds it, each way; that
+  // pointer; how fast the glass's own place moves while held (px/s, smoothed); and the stretch
+  // and offset it has this frame.
+  final _pullX = Spring();
+  final _pullY = Spring();
+  _Hold? _by;
+  double _driftX = 0, _driftY = 0;
+  double _px = 1, _py = 1;
+  Offset _pulled = Offset.zero;
+
+  /// A press already taken by the glass innermost under it: the glass around it lets it be.
+  static final _claimed = Expando<bool>('GlassLayer.pull');
+
+  bool get _pulls => Pull.on && widget.pull && widget.swell && widget.enabled;
 
   bool get _hasDroplet => widget.droplet != GlassDroplet.none && _drops.isNotEmpty;
 
@@ -280,6 +304,84 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     }
   }
 
+  /// Where the glass rests on screen (its centre, without the pull: that is drawn inside).
+  Offset? _restCentre() {
+    final ro = context.findRenderObject();
+    if (ro is! RenderBox || !ro.attached || !ro.hasSize) return null;
+    return ro.localToGlobal(ro.size.center(Offset.zero));
+  }
+
+  /// A press holds the innermost glass under it that can be pulled, and it is followed wherever
+  /// the pointer goes until it lets go (the press is delivered to the innermost glass first).
+  void _claim(PointerDownEvent e) {
+    if (!_pulls || _reduceMotion || e.buttons & kPrimaryButton == 0) return;
+    final press = e.original ?? e;
+    if (_claimed[press] == true) return;
+    _claimed[press] = true;
+    if (_by != null) return;
+    final at = _restCentre();
+    if (at == null) return;
+    _by = _Hold(e.pointer, e.position, at, math.max(_size.width, _size.height));
+    _driftX = _driftY = 0;
+  }
+
+  /// Advances the pull; true while it still moves (engine.ts `stepPull`).
+  bool _stepPull(double dt, double w, double h) {
+    if (_by != null && !_pulls) _by = null;
+    var sx = 1.0, sy = 1.0;
+    var moving = false;
+    final by = _by;
+    if (by != null || _pullX.x != 0 || _pullY.x != 0 || _pullX.v != 0 || _pullY.v != 0 || _driftX != 0 || _driftY != 0) {
+      w = math.max(w, 1);
+      h = math.max(h, 1);
+      final size = math.max(w, h);
+      final small = size <= Pull.smallUntil;
+      var tx = 0.0, ty = 0.0;
+      if (by != null) {
+        final at = _restCentre() ?? by.last;
+        // Small glass: how far the pointer has gone since the press. Larger: how far past the edge it is.
+        final dx = small ? by.now.dx - by.at.dx - (at.dx - by.rest.dx) : by.now.dx - by.now.dx.clamp(at.dx - w / 2, at.dx + w / 2);
+        final dy = small ? by.now.dy - by.at.dy - (at.dy - by.rest.dy) : by.now.dy - by.now.dy.clamp(at.dy - h / 2, at.dy + h / 2);
+        final limit = small ? Pull.smallReach + Pull.smallReachPerPx * size : math.min(Pull.reachMax, Pull.reach + Pull.reachPerPx * size);
+        tx = rubberBand(dx, limit, Pull.resistance);
+        ty = rubberBand(dy, limit, Pull.resistance);
+        if (dt > 0) {
+          _driftX += ((at.dx - by.last.dx) / dt - _driftX) * math.min(1, dt * Pull.driftIn);
+          _driftY += ((at.dy - by.last.dy) / dt - _driftY) * math.min(1, dt * Pull.driftIn);
+        }
+        by.last = at;
+      } else {
+        _driftX = _driftX.abs() < 1 ? 0 : _driftX * math.exp(-dt * Pull.driftOut);
+        _driftY = _driftY.abs() < 1 ? 0 : _driftY * math.exp(-dt * Pull.driftOut);
+      }
+      final spring = by != null
+          ? SpringSpec(2 * math.pi / (Pull.follow + Pull.followPerPx * by.size), 1)
+          : const SpringSpec(2 * math.pi / Pull.release, 1 - Pull.releaseBounce);
+      final mx = _pullX.step(tx, spring, dt);
+      final my = _pullY.step(ty, spring, dt);
+      final most = small ? Pull.smallStretchMax : Pull.stretchMax;
+      double along(Spring pull, double length, double drift) => math.min(
+        most,
+        Pull.stretch * pull.x.abs() / length + Pull.stretchPerSpeed * pull.v.abs() + Pull.stretchPerDrift * drift.abs(),
+      );
+      final kx = along(_pullX, w, _driftX);
+      final ky = along(_pullY, h, _driftY);
+      sx = (1 + kx) / math.sqrt(1 + ky);
+      sy = (1 + ky) / math.sqrt(1 + kx);
+      moving = by != null || mx || my || _driftX != 0 || _driftY != 0;
+    }
+    final on = _pullX.x.abs() > 0.01 || _pullY.x.abs() > 0.01;
+    final even = (sx - 1).abs() < 1e-4 && (sy - 1).abs() < 1e-4;
+    final pulled = on ? Offset(_pullX.x, _pullY.x) : Offset.zero;
+    final px = even ? 1.0 : sx, py = even ? 1.0 : sy;
+    // The frame that brings the glass to rest is still drawn.
+    if (pulled != _pulled || px != _px || py != _py) moving = true;
+    _pulled = pulled;
+    _px = px;
+    _py = py;
+    return moving;
+  }
+
   /// A press lets light in where it lands ([at], from the top-left), or at the centre.
   void _flash(Offset? at) {
     if (!widget.swell || _size.isEmpty) return;
@@ -334,7 +436,15 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
         b.snap(_drop.x);
       }
       _closing = _drop.x > 0 ? 0 : 1;
+      _by = null;
+      _pullX.snap(0);
+      _pullY.snap(0);
+      _driftX = _driftY = 0;
+      moving |= _pulled != Offset.zero || _px != 1 || _py != 1;
+      _pulled = Offset.zero;
+      _px = _py = 1;
     } else {
+      moving |= _stepPull(dt, w, h);
       final greeting = _settle > 0;
       _settle = math.max(0, _settle - dt);
       final nodding = _nod > 0;
@@ -459,25 +569,32 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       child: widget.child,
       builder: (context, child) {
         final s = widget.swell ? math.max(0.5, _scale.x) : 1.0;
+        // A pull moves the glass and stretches it, content and all; the canvas undoes the stretch
+        // and the glass draws it itself, so it stays a pill and bends what really lies behind it.
         return _GlassLayerScope(
           tone: tone,
           bend: _bendScale,
           layer: this,
-          child: Transform.scale(
-            scale: s,
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.translationValues(_pulled.dx, _pulled.dy, 0)..scaleByDouble(s * _px, s * _py, 1, 1),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
                 Positioned.fill(
                   child: IgnorePointer(
-                    child: LayoutBuilder(
-                      builder: (context, c) {
-                        _measureDrops(context, c.maxWidth, c.maxHeight);
-                        return program == null
-                            ? widget.fallback ??
-                                _Fallback(material: widget.material, color: widget.color, radius: widget.borderRadius)
-                            : _canvas(program, c.biggest, surface, clear, darkGlass);
-                      },
+                    child: Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.diagonal3Values(1 / _px, 1 / _py, 1),
+                      child: LayoutBuilder(
+                        builder: (context, c) {
+                          _measureDrops(context, c.maxWidth, c.maxHeight);
+                          return program == null
+                              ? widget.fallback ??
+                                  _Fallback(material: widget.material, color: widget.color, radius: widget.borderRadius)
+                              : _canvas(program, c.biggest, surface, clear, darkGlass);
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -504,14 +621,23 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
           if (!widget.enabled) return;
           _pointerDown = true;
           _flash(e.localPosition);
+          _claim(e);
           _wake();
         },
-        onPointerUp: (_) {
-          _pointerDown = false;
+        // A held pointer is heard wherever it goes, outside the glass too.
+        onPointerMove: (e) {
+          if (_by?.id != e.pointer) return;
+          _by!.now = e.position;
           _wake();
         },
-        onPointerCancel: (_) {
+        onPointerUp: (e) {
           _pointerDown = false;
+          if (_by?.id == e.pointer) _by = null;
+          _wake();
+        },
+        onPointerCancel: (e) {
+          _pointerDown = false;
+          if (_by?.id == e.pointer) _by = null;
           _wake();
         },
         child: _SizeReporter(onSize: (size) => _size = size, child: hosted),
@@ -582,6 +708,11 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     // A button keeps room for its side of a bridge to glass it melts into (COHESION).
     final melt = widget.swell ? (Cohesion.softness(h) / 4).ceil() + 3 : 0;
     final unit = sh / designHeight;
+    // A pull's stretch, drawn by the glass (its canvas undoes the host's), and room for the
+    // longest it can make it, taken once: a canvas that changed size on every frame of a pull
+    // would be drawn from scratch each time.
+    final px = _px, py = _py;
+    final most = px == 1 && py == 1 ? 0.0 : (math.max(w, h) <= Pull.smallUntil ? Pull.smallStretchMax : Pull.stretchMax);
     final strength = math.max(clamp01(o.light ?? 1, 0, 3), 1e-4);
 
     // The corners: a pill, one radius, or four.
@@ -613,8 +744,8 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
           )
         : null;
     final outward = bezel != null && bezel.bend < 0 ? (-bezel.bend).ceil() + 2 : 0;
-    final padX = [8, (reach - w / 2 + 2).ceil(), melt, swing, beside, outward].reduce(math.max).toDouble();
-    final padTop = [10, (hy - h / 2 + 2).ceil(), melt, (beside / 3).ceil(), outward].reduce(math.max).toDouble();
+    final padX = [8, (reach * (1 + most) - w / 2 + 2).ceil(), melt, swing, beside, outward].reduce(math.max).toDouble();
+    final padTop = [10, (hy * (1 + most) - h / 2 + 2).ceil(), melt, (beside / 3).ceil(), outward].reduce(math.max).toDouble();
     final padBottom = math.max(
       !cast ? padTop : (sh * math.max(0.8, below + 0.08) + 4).roundToDouble() + (beside > 0 ? 8 : 0),
       outward.toDouble(),
@@ -655,8 +786,8 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     // The gooey bridge opens as the droplet leaves and closes once it has snapped. On its way in,
     // the droplet ends up inside the body's end, and a bridge that soft would swell that end past
     // the body: there it only fills the dip between the two.
-    final bridge = h * 0.34 * smooth(0, 0.15, t) * (1 - smooth(0.8, 1, t));
-    final dip = math.sqrt(hy * hy + (pull * k / 2) * (pull * k / 2)) - hy;
+    final bridge = h * 0.34 * py * smooth(0, 0.15, t) * (1 - smooth(0.8, 1, t));
+    final dip = math.sqrt(hy * py * hy * py + (pull * k * px / 2) * (pull * k * px / 2)) - hy * py;
     // A row: the first droplet swells where it belongs, as the body's end passes it; the others
     // leave its far side, small, and grow on the way to their own places.
     final droplets = <({double x, double y, double r, double k})>[];
@@ -676,13 +807,13 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       unit: unit,
       cx: padX + w / 2,
       cy: padTop + h / 2,
-      hx: hx,
-      hy: hy,
+      hx: hx * px,
+      hy: hy * py,
       radius: radius,
       corners: corners,
-      bodyX: -pull / 2 * k,
+      bodyX: -pull / 2 * k * px,
       droplets: droplets,
-      droplet: !row && t > 0.001 ? (x: dropX, r: hy, k: lerp(bridge, math.min(bridge, 4 * dip), _closing)) : null,
+      droplet: !row && t > 0.001 ? (x: dropX * px, r: hy * py, k: lerp(bridge, math.min(bridge, 4 * dip), _closing)) : null,
       // Shading bands deeper than a square corner would meet in diagonal seams: the bevel stays
       // within the corner, and the bend keeps the depth it has on a pill.
       bevel: (corner == null ? bevel : math.min(bevel, radius / unit * 1.2)) * math.max(0.05, o.bevel ?? 1),
@@ -758,6 +889,16 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       ],
     );
   }
+}
+
+/// The pointer that holds a glass to pull it: where it pressed and where it is (on screen), and
+/// where the glass rested then and last frame; the glass's longer side.
+class _Hold {
+  _Hold(this.id, this.at, this.rest, this.size) : now = at, last = rest;
+  final int id;
+  final Offset at, rest;
+  final double size;
+  Offset now, last;
 }
 
 class _GlassLayerScope extends InheritedWidget {

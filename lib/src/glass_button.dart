@@ -55,6 +55,7 @@ class GlassButton extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.semanticLabel,
+    this.pull = true,
   });
 
   final Widget child;
@@ -95,6 +96,10 @@ class GlassButton extends StatefulWidget {
 
   /// For an icon alone: what a screen reader says.
   final String? semanticLabel;
+
+  /// Held and dragged, the button follows the pointer a little way and swings back when let go
+  /// (see [GlassLayer.pull]). `false` keeps it in its place.
+  final bool pull;
 
   @override
   State<GlassButton> createState() => _GlassButtonState();
@@ -174,6 +179,7 @@ class _GlassButtonState extends State<GlassButton> {
       enabled: _enabled,
       pressed: _keyDown,
       optics: widget.optics,
+      pull: widget.pull,
       child: SizedBox(
         height: size.height,
         width: widget.width,

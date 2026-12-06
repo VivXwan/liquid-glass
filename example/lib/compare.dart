@@ -127,6 +127,7 @@ class CompareScene extends StatelessWidget {
                     GlassButton(
                       size: lg,
                       foregroundColor: ink,
+                      pull: false,
                       onPressed: () {},
                       child: const Text('Stays put'),
                     ),
@@ -141,7 +142,9 @@ class CompareScene extends StatelessWidget {
   }
 
   /// The first row's gap: ROW_GAP=3 brings its buttons within melting reach (COHESION).
-  static final _firstGap = double.parse(const String.fromEnvironment('ROW_GAP', defaultValue: '10'));
+  static final _firstGap = double.parse(
+    const String.fromEnvironment('ROW_GAP', defaultValue: '10'),
+  );
 
   Widget _row(List<Widget> children, {bool first = false}) => Row(
     mainAxisSize: MainAxisSize.min,

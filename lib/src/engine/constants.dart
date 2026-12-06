@@ -173,3 +173,48 @@ abstract final class Droplet {
   static const gap = 0.25;
   static const nodAt = 0.15;
 }
+
+/// Glass a held pointer pulls after itself (engine.ts `PULL`, after Glass HQ's liquid-glass 0.0.2,
+/// MIT, https://github.com/Glass-HQ/liquid-glass): it follows a little way through a rubber band,
+/// stretches along the pull and thins across it, then swings back like gel when let go. Buttons
+/// only, the innermost one under the press.
+abstract final class Pull {
+  static const on = true;
+
+  /// Glass whose longer side is at most this (px) is small: it follows the pointer from where it
+  /// was pressed. Larger glass moves only once the pointer is past its edge, by how far past.
+  static const smallUntil = 72.0;
+
+  /// The furthest the pull moves small glass: `smallReach + smallReachPerPx ×` its longer side.
+  static const smallReach = 4.0;
+  static const smallReachPerPx = 0.15;
+
+  /// The same for larger glass, `reachMax` at most.
+  static const reach = 3.0;
+  static const reachPerPx = 0.04;
+  static const reachMax = 10.0;
+
+  /// How fast the band stiffens (0.55 is a scroll view's).
+  static const resistance = 0.55;
+
+  /// Following takes `follow + followPerPx ×` the longer side seconds, without bounce.
+  static const follow = 0.18;
+  static const followPerPx = 5e-4;
+
+  /// Let go: back to rest in about `release` seconds, overshooting like gel.
+  static const release = 0.5;
+  static const releaseBounce = 0.42;
+
+  /// The stretch along one axis: `stretch ×` the pull ÷ the glass's size that way, plus
+  /// `stretchPerSpeed ×` the pull's speed and `stretchPerDrift ×` the speed the glass's place moves
+  /// at (px/s); `smallStretchMax` or `stretchMax` at most. Across, it thins by the square root.
+  static const stretch = 0.5;
+  static const stretchPerSpeed = 7e-5;
+  static const stretchPerDrift = 5e-5;
+  static const smallStretchMax = 0.2;
+  static const stretchMax = 0.12;
+
+  /// The drift speed is smoothed in at this rate while held, and dies out at `driftOut` (per second).
+  static const driftIn = 12.0;
+  static const driftOut = 10.0;
+}
