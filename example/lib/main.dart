@@ -12,6 +12,7 @@ import 'action.dart';
 import 'badge.dart';
 import 'card.dart';
 import 'choice.dart';
+import 'checkbox.dart';
 import 'compare.dart';
 import 'droplet.dart';
 import 'group.dart';
@@ -25,7 +26,7 @@ import 'tabs.dart';
 ///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
 /// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
 /// the path) and quits. Options, each a --dart-define:
-///   SCENE=demo|compare|scroll|droplet|choice|badge|card|tabs|group|action|slide|slider|switch  which scene (default demo;
+///   SCENE=demo|compare|scroll|droplet|choice|badge|card|tabs|group|action|slide|slider|switch|checkbox  which scene (default demo;
 ///                               DARK=true: the card and tabs scenes on a dark page)
 ///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
@@ -87,6 +88,7 @@ class DemoApp extends StatelessWidget {
       'slide' => const SlideScene(),
       'slider' => const SliderScene(),
       'switch' => const SwitchScene(),
+      'checkbox' => const CheckboxScene(),
       _ => const GlassScope(child: DemoPage()),
     };
     return MaterialApp(

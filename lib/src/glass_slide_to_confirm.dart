@@ -578,7 +578,7 @@ class _GlassSlideToConfirmState extends State<GlassSlideToConfirm> with TickerPr
     if (statusText.isNotEmpty) _lastStatus = statusText;
     final text = _failed ? (widget.errorLabel ?? widget.label) : widget.label;
     final base = DefaultTextStyle.of(context).style.merge(
-          TextStyle(fontSize: widget.size.fontSize, fontWeight: FontWeight.w500, height: 1.5),
+          TextStyle(fontSize: widget.size.fontSize, fontWeight: FontWeight.w500, height: 1.5, letterSpacing: 0),
         ).merge(widget.textStyle);
 
     return LayoutBuilder(

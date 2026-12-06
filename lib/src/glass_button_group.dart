@@ -564,7 +564,7 @@ class _GlassButtonGroupItemState extends State<GlassButtonGroupItem> with Single
         widthFactor: 1,
         heightFactor: 1,
         child: DefaultTextStyle.merge(
-          style: TextStyle(fontSize: size.fontSize, fontWeight: FontWeight.w600, color: fg, height: 1),
+          style: TextStyle(fontSize: size.fontSize, fontWeight: FontWeight.w600, color: fg, height: 1, letterSpacing: 0),
           maxLines: 1,
           softWrap: false,
           child: IconTheme.merge(
@@ -689,7 +689,7 @@ class GlassButtonGroupText extends StatelessWidget {
               text,
               maxLines: 1,
               softWrap: false,
-              style: TextStyle(fontSize: size.fontSize, fontWeight: FontWeight.w500, color: fg, height: 1).merge(style),
+              style: TextStyle(fontSize: size.fontSize, fontWeight: FontWeight.w500, color: fg, height: 1, letterSpacing: 0).merge(style),
             ),
           ),
         ),

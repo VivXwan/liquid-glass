@@ -672,6 +672,7 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
       fontSize: size.fontSize,
       height: size.lineHeight / size.fontSize,
       fontWeight: FontWeight.w600,
+      letterSpacing: 0,
     ).merge(widget.textStyle);
     final trackRadius = widget.trackRadius == null ? BorderRadius.circular(999) : BorderRadius.circular(widget.trackRadius!);
     final optionRadius = widget.highlightRadius == null ? BorderRadius.circular(999) : BorderRadius.circular(widget.highlightRadius!);

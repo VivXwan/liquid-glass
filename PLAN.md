@@ -221,7 +221,17 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     toggles, as do the label, Space and Enter; a screen reader hears a toggle. Compared with the
     site's demo (switch.mjs) on, held and off: within 1 level (p95); only the label's text sits a
     pixel apart.*
-17. **Checkbox** (`Checkbox.tsx`): the box and its mark always seen through a cap of glass.
+17. ✅ **Checkbox** (`Checkbox.tsx`): the box and its mark always seen through a cap of glass.
+    *Done: `GlassCheckbox` (rounded or circle, three sizes, colour, swell, label and
+    description) over a shared `GlassCap`, which the radio group will reuse: a cap of clear glass
+    over a recessed box whose fill and check draw in beneath it; it swells while pressed and the
+    press lights it where it landed (Space/Enter at its centre). Space or a tap on the box or its
+    label toggles; a screen reader hears a checkbox. Compared with the site's demo
+    (checkbox.mjs) at rest, held and with the circle checked: within 1 level (p95).
+    Along the way: every label in the kit had taken Material's `bodyMedium` letter spacing
+    (0.25 px); each now sets CSS's `normal` (0), and the Action Button's label width matches the
+    site exactly. Labels still sit 1–1.5 px lower than Chrome's: Chrome rounds the
+    font's ascent and descent and Flutter does not.*
 
 ### Part D: surfaces that grow out of their button
 

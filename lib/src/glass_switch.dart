@@ -316,8 +316,8 @@ class _GlassSwitchState extends State<GlassSwitch> with SingleTickerProviderStat
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.label!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.5, color: dark ? Colors.white : const Color(0xFF171717))),
-              if (widget.description != null) Text(widget.description!, style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF737373))),
+              Text(widget.label!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.5, letterSpacing: 0, color: dark ? Colors.white : const Color(0xFF171717))),
+              if (widget.description != null) Text(widget.description!, style: const TextStyle(fontSize: 12, height: 1.5, letterSpacing: 0, color: Color(0xFF737373))),
             ],
           ),
         ),

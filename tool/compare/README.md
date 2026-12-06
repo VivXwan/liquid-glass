@@ -64,6 +64,10 @@ slider.mjs OUT.png` crops the site's with 48 px around it. The example presses t
 `SCENE=switch` is the Switch demo (Notifications) at (48, 48): `ACTION=hold|click node switch.mjs
 OUT.png` (`AT=ms` after a click). The example presses the knob with `PRESS_AT=90.9,66.8`.
 
+`SCENE=checkbox` is the Checkbox demo (Remember this device; Circle) at (48, 48): `ACTION=hold|click|circle
+node checkbox.mjs OUT.png` (`AT=ms` after a click). The example presses the first box with
+`PRESS_AT=59,59` and the circle with `PRESS_AT=59,97`.
+
 On Android, `android_screen.sh opengles|vulkan OUT.png [defines]` runs the example with that
 Impeller backend on the connected device or emulator and saves a screenshot: the two should
 match (they do within 2 levels on the compare and droplet scenes).

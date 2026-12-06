@@ -150,7 +150,7 @@ class _GlassButtonState extends State<GlassButton> {
             (GlassTone.of(context) == GlassTone.dark ? Colors.white : const Color(0xFF171717));
         final icon = widget.icon == null ? null : GlassSwap(tempo: widget.tempo, child: widget.icon!);
         return DefaultTextStyle.merge(
-          style: TextStyle(fontSize: size.fontSize, fontWeight: FontWeight.w600, color: fg, height: 1),
+          style: TextStyle(fontSize: size.fontSize, fontWeight: FontWeight.w600, color: fg, height: 1, letterSpacing: 0),
           maxLines: 1,
           softWrap: false,
           child: IconTheme.merge(

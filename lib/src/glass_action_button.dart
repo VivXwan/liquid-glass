@@ -274,7 +274,7 @@ class _GlassActionButtonState extends State<GlassActionButton> {
           GlassActionState.idle => widget.icon ?? _Glyph(_GlyphKind.arrow, color: fg, size: s.iconSize),
         };
         return DefaultTextStyle.merge(
-          style: TextStyle(fontSize: s.fontSize, fontWeight: FontWeight.w600, color: fg, height: 1.5),
+          style: TextStyle(fontSize: s.fontSize, fontWeight: FontWeight.w600, color: fg, height: 1.5, letterSpacing: 0),
           maxLines: 1,
           softWrap: false,
           child: IconTheme.merge(

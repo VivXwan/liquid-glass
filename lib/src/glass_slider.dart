@@ -343,7 +343,7 @@ class _GlassSliderState extends State<GlassSlider> with SingleTickerProviderStat
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: DefaultTextStyle.merge(
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.5),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.5, letterSpacing: 0),
                   child: Row(
                     children: [
                       if (w.label != null) Text(w.label!, style: TextStyle(color: dark ? Colors.white : const Color(0xFF171717))),
