@@ -63,6 +63,57 @@ class GlassTune {
 
 /// One frame of one glass shape (engine.ts `GlassLens`). Lengths are logical px on screen;
 /// the origin is the canvas's top-left.
+/// A second rounded box melted into the body, in any direction (engine.ts `GlassLens.blob`): a
+/// popup swelling out of its button, held on by a neck. Lengths in px, from the body's centre.
+class GlassBlob {
+  const GlassBlob({
+    required this.x,
+    required this.y,
+    required this.hx,
+    required this.hy,
+    required this.r,
+    required this.k,
+    this.neck,
+    this.fade,
+    this.material,
+  });
+
+  /// Centre, half size, corner radius and the bridge's softness.
+  final double x, y, hx, hy, r, k;
+
+  /// Gathers the bridge around one point: the softness falls off from `x` over `w` px, so a
+  /// thinning bridge narrows into a neck there.
+  final ({double x, double w})? neck;
+
+  /// Fades the softness out towards the body's far edge: `amount` 0–1, recovering over `reach` ×
+  /// the body's height from that edge.
+  final ({double amount, double reach})? fade;
+
+  /// The blob's own glass, when it is not the body's (see [GlassBlobMaterial]). It casts no
+  /// shadow then, and the two glasses melt at the neck.
+  final GlassBlobMaterial? material;
+}
+
+/// A blob's own glass: tint cover (0–1), frost (px), the bend's falloff and depth, a rim line
+/// (opacity, width in px), its colour (left out: the body's), how vivid what shows through it is
+/// (left out: the lens's own) and the line's grey, 0 black to 1 white (left out: white).
+class GlassBlobMaterial {
+  const GlassBlobMaterial({
+    this.frost = 0,
+    this.blur = 0,
+    this.bendCurve = 1.6,
+    this.bendDepth = 1,
+    this.borderAlpha = 0,
+    this.borderWidth = 0,
+    this.color,
+    this.saturation,
+    this.borderShade = 1,
+  });
+  final double frost, blur, bendCurve, bendDepth, borderAlpha, borderWidth, borderShade;
+  final Rgb? color;
+  final double? saturation;
+}
+
 /// Numbers per neighbour in [GlassLens.write]'s `near`: nine vec4s, then a vec2 (uNear… in the shader).
 const nearStride = 9 * 4 + 2;
 
@@ -81,6 +132,9 @@ class GlassLens {
     required this.radius,
     this.corners,
     this.bodyX = 0,
+    this.droplet,
+    this.droplets = const [],
+    this.blob,
     required this.bevel,
     this.band,
     required this.shadow,
@@ -108,6 +162,16 @@ class GlassLens {
   final double width, height, unit, cx, cy, hx, hy, radius;
   final List<double>? corners;
   final double bodyX, bevel;
+
+  /// A droplet separating off the body's end: centre x from the lens centre, radius and the
+  /// bridge's softness (px).
+  final ({double x, double r, double k})? droplet;
+
+  /// A row of droplets budding off (BUD), four at most, each melted into the body and the ones
+  /// before it: centre from the lens centre, radius and the bridge's softness (px).
+  final List<({double x, double y, double r, double k})> droplets;
+
+  final GlassBlob? blob;
   final double? band;
   final double shadow, shadowSoftness, shadowOffset;
   final bool shadowFlush;
@@ -203,8 +267,20 @@ class GlassLens {
     set(UniformLayout.uCorners, cs);
     set(UniformLayout.uFieldCorners, cs.map(field).toList());
 
-    // Droplets and blobs come in phase 1; uBlobFade's reach defaults to 0.5.
-    set(UniformLayout.uBlobFade, [0, 0.5]);
+    final d = droplet;
+    set(UniformLayout.uDrop, [(d?.x ?? 0) / unit, (d?.r ?? 0) / unit, (d?.k ?? 0) / unit]);
+    final dropCount = math.min(4, droplets.length);
+    set(UniformLayout.uDropCount, [dropCount.toDouble()]);
+    for (var i = 0; i < dropCount; i++) {
+      final b = droplets[i];
+      set(UniformLayout.uDrops[i], [b.x / unit, b.y / unit, b.r / unit, b.k / unit]);
+    }
+    final blob = this.blob;
+    set(UniformLayout.uBlob, [(blob?.x ?? 0) / unit, (blob?.y ?? 0) / unit, (blob?.hx ?? 0) / unit, (blob?.hy ?? 0) / unit]);
+    set(UniformLayout.uBlobShape, [(blob?.r ?? 0) / unit, (blob?.k ?? 0) / unit]);
+    set(UniformLayout.uBlobNeck, [(blob?.neck?.x ?? 0) / unit, (blob?.neck?.w ?? 0) / unit]);
+    set(UniformLayout.uBlobFade, [blob?.fade?.amount ?? 0, blob?.fade?.reach ?? 0.5]);
+    final mat = blob?.material;
 
     set(UniformLayout.uRim, [0.55 * strength * tune.rim]);
     set(UniformLayout.uCaustic, [0.08 * strength * tune.caustic]);
@@ -261,9 +337,21 @@ class GlassLens {
     final l = light;
     set(UniformLayout.uLight, l != null ? [l.x / unit, l.y / unit, l.r / unit, l.amount] : [0, 0, 1, 0]);
 
-    set(UniformLayout.uBlobMat, [0, 0, 1.6, 0.35]);
-    set(UniformLayout.uBlobLine, [0, 0, 0, 1]);
-    set(UniformLayout.uBlobLook, [color.r, color.g, color.b, math.max(0.0, tune.saturation)]);
+    set(UniformLayout.uBlobMat, [
+      clamp01(mat?.frost ?? 0),
+      math.max(0.0, mat?.blur ?? 0) / unit,
+      math.max(0.05, mat?.bendCurve ?? 1.6),
+      0.35 * math.max(0.05, mat?.bendDepth ?? 1),
+    ]);
+    set(UniformLayout.uBlobLine, [
+      math.max(0.0, mat?.borderWidth ?? 0) / unit,
+      clamp01(mat?.borderAlpha ?? 0),
+      mat != null ? 1 : 0,
+      clamp01(mat?.borderShade ?? 1),
+    ]);
+    // (Without a colour or a saturation of its own, the blob's glass has the body's.)
+    final look = mat?.color ?? color;
+    set(UniformLayout.uBlobLook, [look.r, look.g, look.b, math.max(0.0, mat?.saturation ?? tune.saturation)]);
 
     final deep = math.max(0.01, Mirror.depth) *
         math.max(1.0, math.min(math.min(hx, hy), reached > 0 ? reached : double.infinity)) /

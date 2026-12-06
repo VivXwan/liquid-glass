@@ -140,3 +140,36 @@ abstract final class Cohesion {
     return (k: k, join: (1 - smooth(soft / 4, soft / 2, gap)) * clamp01(light));
   }
 }
+
+/// A row of droplets budding off a body's end as one chain (engine.ts `BUD`): the body pulls
+/// back, and its end leaves the first droplet behind where that one belongs; the others come out
+/// of the first one's far side as one small string, and grow as they spread to their places.
+abstract final class Bud {
+  /// The body has pulled back this long (s) before the first droplet shows; the others follow
+  /// `lead` later, each `stagger` after the one before.
+  static const wait = 0.117;
+  static const lead = 0.05;
+  static const stagger = 0.02;
+
+  /// Where the others start from: this share of the way from the first droplet's place to their own.
+  static const from = 0.5;
+
+  /// A droplet's size as it comes out (× its own); full size this far along its way, each one
+  /// after the first that much later.
+  static const seed = 0.35;
+  static const grown = 0.55;
+  static const grownStep = 0.05;
+
+  /// The furthest a droplet swings past its place (× its way there).
+  static const overshoot = 0.06;
+
+  /// The bridge between a droplet and what it buds from: its softness at most, × the height at rest.
+  static const softness = 0.26;
+}
+
+/// A single droplet (glass-layer.tsx): its gap from the body, as a share of the height, and how far
+/// in a droplet melting back is when the glass nods (0–1 of the way out).
+abstract final class Droplet {
+  static const gap = 0.25;
+  static const nodAt = 0.15;
+}

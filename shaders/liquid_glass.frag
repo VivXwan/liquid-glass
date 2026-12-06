@@ -9,7 +9,7 @@
 //    is read as a small box of taps (backdropLod), and the edge's antialiasing width is one
 //    device pixel (uDevicePx), which is what fwidth(dist) is on an undistorted distance field.
 //  * Flutter shaders take no uniform arrays: the glass this one melts into (COHESION, uNear*)
-//    and the droplets (uDrops) are numbered uniforms, read through accessors (uNearAt(i)).
+//    and the row of droplets (uDrops) are numbered uniforms, read through accessors (uNearAt(i)).
 //  * The backdrop holds only what was painted before this glass, so glass painted after it is
 //    laid into what the rim mirrors from a few numbers (uLate*), in around().
 //  * Labels are Flutter widgets drawn over the glass, so there is no front layer (uFront).
@@ -97,6 +97,13 @@ float bodyShape(vec2 p) {
     float k = max(uDrop.z, 1e-3);
     float h = clamp(0.5 + 0.5 * (d - body) / k, 0.0, 1.0);
     body = mix(d, body, h) - k * h * (1.0 - h);
+  }
+  // A row of droplets: each melts into the body and the droplets before it, so they leave as a
+  // chain (uDrops: centre from the lens centre, radius, bridge softness).
+  for (int i = 0; i < 4; i++) {
+    if (float(i) >= uDropCount) break;
+    vec4 d = uDropsAt(i);
+    body = melt(length(p - d.xy) - d.z, body, max(d.w, 1e-3));
   }
   return body;
 }

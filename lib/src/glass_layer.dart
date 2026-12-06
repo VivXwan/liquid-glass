@@ -17,6 +17,20 @@ import 'glass_scope.dart';
 /// Clear glass bends what lies behind it; tinted glass is painted in a colour of its own.
 enum GlassMaterial { clear, tinted }
 
+/// The glass's droplet (glass-layer.tsx `droplet`), for a [GlassLayer] with a [GlassDrop] in it.
+enum GlassDroplet {
+  /// No droplet: the glass is one body (default).
+  none,
+
+  /// The droplet stands apart from the body (it melts back in while the glass is pressed). With
+  /// two to four [GlassDrop]s, they bud off the body's end as a chain, each to where its own
+  /// widget is laid out.
+  apart,
+
+  /// The droplet has melted into the body.
+  merged,
+}
+
 /// Whether the glass came out light or dark, so what sits on it can pick a readable colour
 /// (glass-layer.tsx `data-glass-tone`).
 enum GlassTone {
@@ -56,6 +70,7 @@ class GlassLayer extends StatefulWidget {
     this.restHeight,
     this.optics = const GlassOptics(),
     this.fallback,
+    this.droplet = GlassDroplet.none,
   });
 
   final Widget child;
@@ -98,6 +113,10 @@ class GlassLayer extends StatefulWidget {
 
   /// Fine-tuning: tint colour, a rim line, frost, bend, light and shadow.
   final GlassOptics optics;
+
+  /// The [GlassDrop] in [child] as a gooey droplet: apart from the body, or melted into it.
+  /// Changing it animates the split or the merge, and the glass swells once as it does.
+  final GlassDroplet droplet;
 
   /// What shows where the glass cannot be drawn (no Impeller), and until it first is.
   /// Left out: a plain frosted or filled shape, as the original's CSS look.
@@ -155,6 +174,46 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
 
   GlassScopeData? _scope;
 
+  // The droplet (glass-layer.tsx `drop`): how far out it is; how much it is on its way in, eased
+  // (its bridge is held flat then). A row of droplets (more than one GlassDrop): where each rests
+  // from the centre, its radius and widget; how far the body pulls back for them; a spring each,
+  // and the seconds since they were let out (BUD).
+  final _drop = Spring();
+  double _closing = 1;
+  final List<_GlassDropState> _drops = [];
+  List<({double x, double y, double r, _GlassDropState drop})> _buds = const [];
+  double _budPull = 0;
+  double _budClock = 0;
+  final List<Spring> _budSprings = [];
+
+  // A nod (a hover's swell alone, the droplet splitting off or melting in): seconds of it left,
+  // and one asked for while the droplet is still on its way in (it plays once the two are one).
+  double _nod = 0;
+  bool _nodDue = false;
+
+  bool get _hasDroplet => widget.droplet != GlassDroplet.none && _drops.isNotEmpty;
+
+  void _addDrop(_GlassDropState d) {
+    _drops.add(d);
+    _wake();
+  }
+
+  void _removeDrop(_GlassDropState d) {
+    _drops.remove(d);
+    _wake();
+  }
+
+  void _playNod() {
+    _nodDue = false;
+    // Hovered, the hover swell is at rest already: its springs are pushed instead.
+    if (_hovered) {
+      _growX.v += _pulseKick.x;
+      _growY.v += _pulseKick.y;
+    } else {
+      _nod = _pulse;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -184,6 +243,18 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       _wake();
     }
     if (!identical(old.pulse, widget.pulse) && old.pulse != widget.pulse) _playPulse();
+    if (old.droplet != widget.droplet) {
+      // The droplet splitting off or melting in: the glass swells once, as under a hover. Melting
+      // in, it swells once the droplet is in: pushed while it is still out, its end would stick out.
+      if (old.droplet != GlassDroplet.none && widget.droplet != GlassDroplet.none && widget.swell && widget.enabled) {
+        if (_hasDroplet && widget.droplet == GlassDroplet.merged && _drop.x >= Droplet.nodAt) {
+          _nodDue = true;
+        } else {
+          _playNod();
+        }
+      }
+      _wake();
+    }
     if (old.enabled && !widget.enabled) {
       _pointerDown = false;
       _wake();
@@ -242,6 +313,9 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     final w = _size.width, h = _size.height;
     final maxScale = 1 + 2 * Swell.maxGrowPx / math.max(w, 1);
 
+    while (_budSprings.length < _buds.length) {
+      _budSprings.add(Spring());
+    }
     if (_reduceMotion) {
       // Reduced motion freezes every spring at its target.
       _press.snap(0);
@@ -250,13 +324,22 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       _scale.snap(1);
       _glow.snap(0);
       _spread.snap(0);
-      _settle = _bend = 0;
+      _settle = _bend = _nod = 0;
+      _nodDue = false;
       _bendScale = const Offset(1, 1);
       _flashHold = 0;
+      final apart = _hasDroplet && widget.droplet == GlassDroplet.apart;
+      _drop.snap(apart ? 1 : 0);
+      for (final b in _budSprings) {
+        b.snap(_drop.x);
+      }
+      _closing = _drop.x > 0 ? 0 : 1;
     } else {
       final greeting = _settle > 0;
       _settle = math.max(0, _settle - dt);
-      final hov = (_hovered && widget.enabled) || greeting ? 1.0 : 0.0;
+      final nodding = _nod > 0;
+      _nod = math.max(0, _nod - dt);
+      final hov = (_hovered && widget.enabled) || greeting || nodding ? 1.0 : 0.0;
       final down = (_held && widget.enabled) || greeting;
       if (widget.swell) {
         final target = down ? math.min(Swell.pressScale, maxScale) : (hov > 0 ? math.min(Swell.hoverScale, maxScale) : 1.0);
@@ -273,7 +356,28 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       _bendScale = _bend > 0
           ? Offset(1 + by * (_growX.x - _bendFrom) * h / math.max(w, 1), 1 + by * (_growY.x - _bendFrom))
           : const Offset(1, 1);
-      moving |= greeting || _bend > 0;
+      moving |= greeting || nodding || _nodDue || _bend > 0;
+
+      // The droplet: apart unless pressed. A row: the body pulls back first, then the droplets
+      // come out, one a moment after the other; going back in is one quick motion.
+      final apart = widget.droplet == GlassDroplet.apart && !_held;
+      final row = _buds.isNotEmpty;
+      if (_hasDroplet) {
+        moving |= _drop.step(
+          apart ? 1 : 0,
+          row ? (apart ? Springs.budBody : Springs.budIn) : (apart ? Springs.dropletOut : Springs.dropletIn),
+          dt,
+        );
+      }
+      _budClock = row && apart ? _budClock + dt : 0;
+      for (var i = 0; i < _buds.length; i++) {
+        final out = apart && _budClock >= Bud.wait + (i > 0 ? Bud.lead + (i - 1) * Bud.stagger : 0);
+        moving |= _budSprings[i].step(out ? 1 : 0, out ? Springs.budOut : Springs.budIn, dt) || (apart && !out);
+      }
+      final closing = clamp01(_closing + (apart ? -1 : 1) * dt * 12);
+      moving |= closing != _closing;
+      _closing = closing;
+      if (_nodDue && (apart || _drop.x < Droplet.nodAt)) _playNod();
 
       // The light of a press (GLOW): comes up, holds a moment, fades as it spreads.
       final tune = GlowTune.mixed(_small);
@@ -302,6 +406,15 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     moving |= _pointerMix != pointerTarget;
     final pointerMoved = pointer != _lastPointer;
     _lastPointer = pointer;
+
+    // Each droplet's widget rides with it: how far it is from its place, its size, how far out.
+    for (var i = 0; i < _buds.length; i++) {
+      final b = _buds[i];
+      final d = math.min(i < _budSprings.length ? _budSprings[i].x : 0.0, 1 + Bud.overshoot);
+      final size = lerp(Bud.seed, 1, smooth(0, math.min(1, Bud.grown + i * Bud.grownStep), d));
+      final x = lerp(lerp(_buds[0].x, b.x, clamp01(Bud.from)), b.x, d);
+      b.drop.ride.value = GlassDropRide(dx: x - b.x, size: size, out: clamp01(d));
+    }
 
     if (_colorT < 1) {
       _colorT = _colorT + (1 - _colorT) * math.min(1, dt * 14);
@@ -349,6 +462,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
         return _GlassLayerScope(
           tone: tone,
           bend: _bendScale,
+          layer: this,
           child: Transform.scale(
             scale: s,
             child: Stack(
@@ -356,10 +470,15 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
               children: [
                 Positioned.fill(
                   child: IgnorePointer(
-                    child: program == null
-                        ? widget.fallback ??
-                            _Fallback(material: widget.material, color: widget.color, radius: widget.borderRadius)
-                        : LayoutBuilder(builder: (context, c) => _canvas(program, c.biggest, surface, clear, darkGlass)),
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        _measureDrops(context, c.maxWidth, c.maxHeight);
+                        return program == null
+                            ? widget.fallback ??
+                                _Fallback(material: widget.material, color: widget.color, radius: widget.borderRadius)
+                            : _canvas(program, c.biggest, surface, clear, darkGlass);
+                      },
+                    ),
                   ),
                 ),
                 child!,
@@ -400,6 +519,40 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     );
   }
 
+  /// Where each droplet's widget is laid out, for a row (glass-layer.tsx `buds`): from the glass's
+  /// centre, nearest first, four at most. Read as the canvas is laid out, after the child.
+  void _measureDrops(BuildContext at, double w, double h) {
+    final before = _buds;
+    if (widget.droplet == GlassDroplet.none || _drops.length < 2) {
+      _buds = const [];
+      _budPull = 0;
+    } else {
+      RenderObject? stack = at.findRenderObject();
+      while (stack != null && stack is! RenderStack) {
+        stack = stack.parent;
+      }
+      final buds = <({double x, double y, double r, _GlassDropState drop})>[];
+      for (final d in _drops) {
+        final box = d.box;
+        if (stack == null || box == null || !box.attached || !box.hasSize) continue;
+        final c = MatrixUtils.transformPoint(box.getTransformTo(stack), box.size.center(Offset.zero));
+        buds.add((x: c.dx - w / 2, y: c.dy - h / 2, r: box.size.width / 2, drop: d));
+      }
+      buds.sort((a, b) => a.x.compareTo(b.x));
+      _buds = buds.length > 1 ? buds.take(4).toList() : const [];
+      // The body ends as far before the first droplet as the droplets are from each other.
+      _budPull = _buds.isEmpty
+          ? 0
+          : math.max(0.0, w / 2 - (_buds[0].x - _buds[0].r - math.max(0.0, _buds[1].x - _buds[1].r - _buds[0].x - _buds[0].r)));
+    }
+    // A row that came, went or moved: its springs and its widgets' places follow on the next frame.
+    var changed = before.length != _buds.length;
+    for (var i = 0; !changed && i < _buds.length; i++) {
+      changed = before[i].x != _buds[i].x || before[i].y != _buds[i].y || before[i].r != _buds[i].r || !identical(before[i].drop, _buds[i].drop);
+    }
+    if (changed) _wake();
+  }
+
   Rgb get _shownColor => mixRgb(_colorFrom ?? _colorTo!, _colorTo!, _colorT);
 
   /// The glass on its canvas for a host [box] large (glass-layer.tsx `lens`), in the host's own
@@ -416,8 +569,18 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     final grow = h * Swell.hoverGrow / s;
     final sh = math.max(1.0, widget.restHeight ?? h);
     final hy = (h / 2) * k + grow * _growY.x;
-    final hx = (w / 2) * k + grow * _growX.x;
-    final reach = hx;
+    final row = _buds.isNotEmpty;
+    final t = _hasDroplet ? _drop.x.clamp(0.0, row ? 1.2 : 1.06) : 0.0;
+    final pull = row ? _budPull * t : h * (1 + Droplet.gap) * t;
+    final hx = (w / 2 - pull / 2) * k + grow * _growX.x;
+    // Swollen, the droplet's end sits a little off the body's. It joins it as the two become one,
+    // or the end would jump when the droplet goes.
+    final dropX = (w / 2 - h / 2) * k + grow * lerp(_growX.x - _growY.x, _growX.x * 0.5, smooth(0, 0.15, t));
+    final reach = math.max((w / 2) * k + grow * _growX.x, !row && t > 0.001 ? dropX + hy : 0.0);
+    // A row's droplets rest inside the glass; the canvas keeps room for the furthest one's swing.
+    final swing = row ? ((_buds.last.x - (w / 2 - _budPull)) * Bud.overshoot).ceil() + 2 : 0;
+    // A button keeps room for its side of a bridge to glass it melts into (COHESION).
+    final melt = widget.swell ? (Cohesion.softness(h) / 4).ceil() + 3 : 0;
     final unit = sh / designHeight;
     final strength = math.max(clamp01(o.light ?? 1, 0, 3), 1e-4);
 
@@ -450,8 +613,8 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
           )
         : null;
     final outward = bezel != null && bezel.bend < 0 ? (-bezel.bend).ceil() + 2 : 0;
-    final padX = [8, (reach - w / 2 + 2).ceil(), beside, outward].reduce(math.max).toDouble();
-    final padTop = [10, (hy - h / 2 + 2).ceil(), (beside / 3).ceil(), outward].reduce(math.max).toDouble();
+    final padX = [8, (reach - w / 2 + 2).ceil(), melt, swing, beside, outward].reduce(math.max).toDouble();
+    final padTop = [10, (hy - h / 2 + 2).ceil(), melt, (beside / 3).ceil(), outward].reduce(math.max).toDouble();
     final padBottom = math.max(
       !cast ? padTop : (sh * math.max(0.8, below + 0.08) + 4).roundToDouble() + (beside > 0 ? 8 : 0),
       outward.toDouble(),
@@ -488,6 +651,25 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     final bevel = lerp(designHeight * 0.42, 62, pc);
     final viewport = MediaQuery.sizeOf(context);
     final radial = clear && o.bendMode == GlassBendMode.radial ? 0.065 * math.max(0.0, o.refraction ?? 1) : 0.0;
+
+    // The gooey bridge opens as the droplet leaves and closes once it has snapped. On its way in,
+    // the droplet ends up inside the body's end, and a bridge that soft would swell that end past
+    // the body: there it only fills the dip between the two.
+    final bridge = h * 0.34 * smooth(0, 0.15, t) * (1 - smooth(0.8, 1, t));
+    final dip = math.sqrt(hy * hy + (pull * k / 2) * (pull * k / 2)) - hy;
+    // A row: the first droplet swells where it belongs, as the body's end passes it; the others
+    // leave its far side, small, and grow on the way to their own places.
+    final droplets = <({double x, double y, double r, double k})>[];
+    for (var i = 0; i < _buds.length; i++) {
+      final b = _buds[i];
+      final d = math.min(i < _budSprings.length ? _budSprings[i].x : 0.0, 1 + Bud.overshoot);
+      if (d <= 0.001) continue;
+      final size = lerp(Bud.seed, 1, smooth(0, math.min(1, Bud.grown + i * Bud.grownStep), d));
+      final x = lerp(lerp(_buds[0].x, b.x, clamp01(Bud.from)), b.x, d);
+      final soft = sh * Bud.softness * smooth(0, 0.15, d) * (1 - smooth(0.8, 1, d));
+      // On its way in a droplet is let go of sooner: its bridge would swell the body's end.
+      droplets.add((x: x, y: b.y, r: b.r * size, k: soft * (1 - 0.6 * _closing)));
+    }
     final lens = GlassLens(
       width: w + 2 * padX,
       height: h + padTop + padBottom,
@@ -498,10 +680,13 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       hy: hy,
       radius: radius,
       corners: corners,
+      bodyX: -pull / 2 * k,
+      droplets: droplets,
+      droplet: !row && t > 0.001 ? (x: dropX, r: hy, k: lerp(bridge, math.min(bridge, 4 * dip), _closing)) : null,
       // Shading bands deeper than a square corner would meet in diagonal seams: the bevel stays
       // within the corner, and the bend keeps the depth it has on a pill.
       bevel: (corner == null ? bevel : math.min(bevel, radius / unit * 1.2)) * math.max(0.05, o.bevel ?? 1),
-      band: corner == null ? null : bevel * 0.35 * math.max(0.05, o.bendDepth ?? 1),
+      band: corner == null || _hasDroplet ? null : bevel * 0.35 * math.max(0.05, o.bendDepth ?? 1),
       shadow: 0.12 * lerp(0.55, 1, pc) * math.max(0.0, o.shadow ?? 1) / strength,
       shadowSoftness: 34 * lerp(0.6, 1, pc) * math.max(0.05, o.shadowSoftness ?? 1),
       shadowOffset: 22 * lerp(0.5, 1, pc) * math.max(0.0, o.shadowOffset ?? 1),
@@ -576,9 +761,10 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
 }
 
 class _GlassLayerScope extends InheritedWidget {
-  const _GlassLayerScope({required this.tone, required this.bend, required super.child});
+  const _GlassLayerScope({required this.tone, required this.bend, required this.layer, required super.child});
   final GlassTone tone;
   final Offset bend;
+  final _GlassLayerState layer;
 
   @override
   bool updateShouldNotify(_GlassLayerScope old) => old.tone != tone || old.bend != bend;
@@ -633,6 +819,78 @@ class _Fallback extends StatelessWidget {
             boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// How a droplet's widget rides with its droplet in a row (glass-layer.tsx `--glass-drop-x`,
+/// `--glass-drop-size`, `--glass-drop-out`): how far it is from its place (px), its size (× its
+/// own) and how far out it is (0–1).
+@immutable
+class GlassDropRide {
+  const GlassDropRide({this.dx = 0, this.size = 1, this.out = 1});
+  final double dx, size, out;
+
+  @override
+  bool operator ==(Object other) => other is GlassDropRide && other.dx == dx && other.size == size && other.out == out;
+
+  @override
+  int get hashCode => Object.hash(dx, size, out);
+}
+
+/// Marks what sits on a droplet of the nearest [GlassLayer] (glass-layer.tsx `data-glass-drop`).
+/// One is a single droplet at the glass's end; lay it out there yourself. Two to four bud off the
+/// body's end as a chain, each to where it is laid out, nearest first; each then moves and scales
+/// with its droplet as it comes out (or as [builder] says).
+class GlassDrop extends StatefulWidget {
+  const GlassDrop({super.key, required this.child, this.builder});
+
+  final Widget child;
+
+  /// Shows [child] as its droplet is ([GlassDropRide]). Left out: moved by `dx` and scaled by `size`.
+  final Widget Function(BuildContext context, GlassDropRide ride, Widget child)? builder;
+
+  @override
+  State<GlassDrop> createState() => _GlassDropState();
+}
+
+class _GlassDropState extends State<GlassDrop> {
+  final ride = ValueNotifier(const GlassDropRide());
+  _GlassLayerState? _layer;
+  final _key = GlobalKey();
+
+  RenderBox? get box => _key.currentContext?.findRenderObject() as RenderBox?;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final layer = context.getInheritedWidgetOfExactType<_GlassLayerScope>()?.layer;
+    if (!identical(layer, _layer)) {
+      _layer?._removeDrop(this);
+      _layer = layer?.._addDrop(this);
+    }
+  }
+
+  @override
+  void dispose() {
+    _layer?._removeDrop(this);
+    ride.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyedSubtree(
+      key: _key,
+      child: ValueListenableBuilder<GlassDropRide>(
+        valueListenable: ride,
+        child: widget.child,
+        builder: (context, r, child) {
+          if (widget.builder != null) return widget.builder!(context, r, child!);
+          if (r.dx == 0 && r.size == 1) return child!;
+          return Transform.translate(offset: Offset(r.dx, 0), child: Transform.scale(scale: r.size, child: child));
+        },
       ),
     );
   }

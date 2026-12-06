@@ -9,13 +9,15 @@ import 'package:flutter/scheduler.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
 import 'compare.dart';
+import 'droplet.dart';
 import 'scroll.dart';
 
 /// Capture mode, for checking the look without a person at the screen:
 ///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
 /// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
 /// the path) and quits. Options, each a --dart-define:
-///   SCENE=demo|compare|scroll   which scene (default demo)
+///   SCENE=demo|compare|scroll|droplet   which scene (default demo)
+///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
 ///   SCROLL=px | anim:px         scroll the scroll scene this far before the capture (anim:
 ///                               captures halfway through an animated scroll)
@@ -27,6 +29,7 @@ const _scene = String.fromEnvironment('SCENE', defaultValue: 'demo');
 const _press = String.fromEnvironment('PRESS');
 const _scroll = String.fromEnvironment('SCROLL');
 const _captureDpr = String.fromEnvironment('CAPTURE_DPR', defaultValue: '2');
+const _captureAt = int.fromEnvironment('CAPTURE_AT', defaultValue: 1500);
 
 void main() => runApp(const DemoApp());
 
@@ -40,6 +43,7 @@ class DemoApp extends StatelessWidget {
     final Widget scene = switch (_scene) {
       'compare' => const CompareScene(),
       'scroll' => ScrollScene(controller: _scrollController),
+      'droplet' => const DropletScene(),
       _ => const GlassScope(child: DemoPage()),
     };
     return MaterialApp(
@@ -81,6 +85,10 @@ class _CaptureState extends State<_Capture> {
     if (GlassStats.enabled) {
       GlassStats.calls = GlassStats.reused = GlassStats.micros = 0;
       SchedulerBinding.instance.addTimingsCallback(_timings.addAll);
+    }
+    if (_scene == 'droplet') {
+      DropletScene.go.value = true;
+      await Future<void>.delayed(Duration(milliseconds: _captureAt));
     }
     if (_scroll.startsWith('anim:')) {
       // Mid-flight: the capture is taken while the list is still moving.

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
+import 'package:liquid_glass_ui/src/engine/constants.dart';
 
 Widget _app(Widget child, {Color surface = const Color(0xFFECECEE)}) => MaterialApp(
       theme: ThemeData(scaffoldBackgroundColor: surface),
@@ -144,4 +145,87 @@ void main() {
       }
     });
   });
+
+  group('GlassDroplet', () {
+    Widget field(GlassDroplet mode, Map<int, GlassDropRide> rides, {int count = 3, bool reduced = false}) => MediaQuery(
+          data: MediaQueryData(disableAnimations: reduced),
+          child: _app(
+            GlassLayer(
+              droplet: mode,
+              child: SizedBox(
+                width: 400,
+                height: 48,
+                child: Row(
+                  children: [
+                    const Expanded(child: SizedBox()),
+                    for (var i = 0; i < count; i++)
+                      GlassDrop(
+                        builder: (context, ride, child) {
+                          rides[i] = ride;
+                          return child;
+                        },
+                        child: const SizedBox(width: 40, height: 40),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+    testWidgets('a row rests merged: its widgets small and hidden', (tester) async {
+      final rides = <int, GlassDropRide>{};
+      await tester.pumpWidget(field(GlassDroplet.merged, rides));
+      await tester.pumpAndSettle();
+      expect(rides.length, 3);
+      for (final r in rides.values) {
+        expect(r.out, 0);
+        expect(r.size, closeTo(Bud.seed, 1e-9));
+      }
+      // Merged, every droplet waits out of the first one's place.
+      expect(rides[0]!.dx, 0);
+      expect(rides[2]!.dx, lessThan(0));
+    });
+
+    testWidgets('apart, the row buds off one after another and lands in place', (tester) async {
+      final rides = <int, GlassDropRide>{};
+      await tester.pumpWidget(field(GlassDroplet.merged, rides));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(field(GlassDroplet.apart, rides));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      // The first is on its way out before the last.
+      expect(rides[0]!.out, greaterThan(rides[2]!.out));
+      await tester.pumpAndSettle();
+      for (final r in rides.values) {
+        expect(r.out, closeTo(1, 1e-3));
+        expect(r.size, closeTo(1, 1e-3));
+        expect(r.dx.abs(), lessThan(0.05));
+      }
+      await tester.pumpWidget(field(GlassDroplet.merged, rides));
+      await tester.pumpAndSettle();
+      expect(rides[1]!.out, lessThan(1e-3));
+    });
+
+    testWidgets('reduced motion: the droplets are where they belong at once', (tester) async {
+      final rides = <int, GlassDropRide>{};
+      await tester.pumpWidget(field(GlassDroplet.merged, rides, reduced: true));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(field(GlassDroplet.apart, rides, reduced: true));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(rides[2]!.out, 1);
+      expect(rides[2]!.size, 1);
+    });
+
+    testWidgets('a single droplet is placed by its owner: it does not ride', (tester) async {
+      final rides = <int, GlassDropRide>{};
+      await tester.pumpWidget(field(GlassDroplet.merged, rides, count: 1));
+      await tester.pumpWidget(field(GlassDroplet.apart, rides, count: 1));
+      await tester.pumpAndSettle();
+      expect(rides[0], const GlassDropRide());
+    });
+  });
 }
+

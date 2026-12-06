@@ -31,17 +31,18 @@ UNIFORMS = [
     ("uGlow", 4), ("uGlowHalo", 2), ("uGlowBlob", 1), ("uLight", 4),
     ("uBlobMat", 4), ("uBlobLine", 4), ("uBlobLook", 4),
     ("uReach", 1), ("uMirror", 4), ("uSeen", 4), ("uBounce", 2), ("uFall", 1), ("uSoft", 1), ("uUnder", 2),
-    ("uNearCount", 1), ("uNearFade", 1), ("uLateCount", 1),
+    ("uNearCount", 1), ("uNearFade", 1), ("uLateCount", 1), ("uDropCount", 1),
 ]
 
 # Uniform arrays, which Flutter shaders cannot declare: each is COUNT numbered values (uNear0 ...),
 # read in the shader through an accessor (uNearAt(i)). The glass this one melts into (COHESION, as
-# the original's uNear[4] ...), and glass painted after this one that its rim mirrors (uLate).
+# the original's uNear[4] ...), glass painted after this one that its rim mirrors (uLate), and a
+# row of droplets budding off the body (uDrops).
 COUNT = 4
 INDEXED = [
     ("uNear", 4), ("uNearShape", 4), ("uNearTint", 4), ("uNearLine", 4), ("uNearLook", 4),
     ("uNearShade", 4), ("uNearMirror", 4), ("uNearGlow", 4), ("uNearLight", 4), ("uNearPair", 2),
-    ("uLate", 4), ("uLateLook", 4),
+    ("uLate", 4), ("uLateLook", 4), ("uDrops", 4),
 ]
 UNIFORMS += [(f"{name}{i}", size) for name, size in INDEXED for i in range(COUNT)]
 SWIZZLE = "xyzw"

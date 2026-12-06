@@ -54,8 +54,15 @@ Each step names its source in the original (`src/components/liquid-glass/`).
    site's bridge waist is a little thicker (its labels lay out a fraction wider). Melted glass
    antialiases with a real fwidth. Scrolling 16 glass, 8 of them melted pairs: 29–35 µs each
    on the CPU, raster 2.9 ms a frame (2.1 ms for 8 single glass).*
-3. **Droplets and blobs** (`uDrops`, `uBlob`, BUD, GOOEY). Up to 4 droplets that bud off a body, and a
+3. ✅ **Droplets and blobs** (`uDrops`, `uBlob`, BUD, GOOEY). Up to 4 droplets that bud off a body, and a
    second rounded box joined by a neck that stretches and snaps. Many later components need these.
+   *Done: `GlassLayer.droplet` (none, apart, merged) with `GlassDrop` marking what rides on a
+   droplet. One is a single droplet (Action Button); two to four bud off as a chain (Search),
+   each riding along (`GlassDropRide`). The lens takes a droplet, a row and a blob, its neck,
+   fade and own glass; GOOEY's motion comes with the popups (Part D). Also fixed: a button's
+   canvas keeps room for its side of a bridge (step 2 missed it). Checked in the example's
+   droplet scene at 0, 250, 300 and 1500 ms; the site was unreachable, so the side-by-side
+   with the Action Button and Search demos is still to do.*
 4. **Pull** (PULL). A held button follows the pointer through a rubber band, stretches along the pull and
    swings back like gel. It can be turned off per button.
 5. **Light of a choice and a surface** (GLOW `select`, `cover`, halo). The light that fills a surface as it
