@@ -46,6 +46,12 @@ is `node crop.mjs https://liquidglass.onemorethink.dev/docs/button-group OUT.png
 `HOVER_AT=124,144` rests the mouse on Back's icon (`HOVER=label` finds a Text, and Back's word is
 hidden until hovered).
 
+`SCENE=action` is the Action Button demo, 480 × 200 about it: `ACTION=click|hold|reset node
+action.mjs OUT.png` (`AT=ms` after the click; the site's sweep is turned off). The example takes
+`PRESS="Deploy to production" PRESS_HOLD=0 LET_GO=ms`, and for reset `PRESS2="Start over"
+LET_GO2=ms` too. The site's screenshot lands ~100 ms after `AT`, so the pending light looks a
+little stronger in the example at the same number.
+
 On Android, `android_screen.sh opengles|vulkan OUT.png [defines]` runs the example with that
 Impeller backend on the connected device or emulator and saves a screenshot: the two should
 match (they do within 2 levels on the compare and droplet scenes).

@@ -13,9 +13,12 @@ import 'glass_tempo.dart';
 /// Whether the child changed: a [Text] by its words, an [Icon] by its icon, anything else by its
 /// type and key (give it a new key to swap it).
 class GlassSwap extends StatefulWidget {
-  const GlassSwap({super.key, required this.child, this.tempo});
+  const GlassSwap({super.key, required this.child, this.tempo, this.turn});
 
   final Widget child;
+
+  /// Changed, the child comes in again even if it looks the same (the original's `key={state}`).
+  final Object? turn;
 
   /// Left out: the app's ([GlassTempo.app]).
   final GlassTempo? tempo;
@@ -39,7 +42,7 @@ class _GlassSwapState extends State<GlassSwap> with SingleTickerProviderStateMix
   @override
   void didUpdateWidget(GlassSwap old) {
     super.didUpdateWidget(old);
-    if (!_sameLook(old.child, widget.child)) {
+    if (!_sameLook(old.child, widget.child) || old.turn != widget.turn) {
       _turn++;
       final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
       final tempo = widget.tempo ?? GlassTempo.app.value;

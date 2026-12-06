@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'action.dart';
 import 'badge.dart';
 import 'card.dart';
 import 'choice.dart';
@@ -21,7 +22,7 @@ import 'tabs.dart';
 ///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
 /// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
 /// the path) and quits. Options, each a --dart-define:
-///   SCENE=demo|compare|scroll|droplet|choice|badge|card|tabs|group   which scene (default demo;
+///   SCENE=demo|compare|scroll|droplet|choice|badge|card|tabs|group|action  which scene (default demo;
 ///                               DARK=true: the card and tabs scenes on a dark page)
 ///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
@@ -39,6 +40,7 @@ import 'tabs.dart';
 ///   STATS_MS=ms                 how long GLASS_STATS watches (default 900)
 ///   HOVER=label                 rest a mouse on the Text `label` for HOVER_WAIT ms (default 1200)
 ///   HOVER_AT=x,y                or at this point
+///   PRESS2=label, LET_GO2=ms    after the first press, press `label` too and let go (Start over)
 ///   FRAMES=k                    with PRESS and LET_GO: let go at once, then capture exactly k
 ///                               frames of 1/60 s later (tabs.mjs FRAMES=k drives the site the same way)
 const _capture = String.fromEnvironment('CAPTURE');
@@ -57,6 +59,8 @@ const _frames = int.fromEnvironment('FRAMES', defaultValue: -1);
 const _hover = String.fromEnvironment('HOVER');
 const _hoverAt = String.fromEnvironment('HOVER_AT');
 const _hoverWait = int.fromEnvironment('HOVER_WAIT', defaultValue: 1200);
+const _press2 = String.fromEnvironment('PRESS2');
+const _letGo2 = int.fromEnvironment('LET_GO2', defaultValue: -1);
 
 void main() => runApp(const DemoApp());
 
@@ -76,6 +80,7 @@ class DemoApp extends StatelessWidget {
       'card' => const CardScene(dark: bool.fromEnvironment('DARK')),
       'tabs' => const TabsScene(dark: bool.fromEnvironment('DARK')),
       'group' => const GroupScene(),
+      'action' => const ActionScene(),
       _ => const GlassScope(child: DemoPage()),
     };
     return MaterialApp(
@@ -148,10 +153,11 @@ class _CaptureState extends State<_Capture> {
       }
     }
     if (!mounted) return;
-    if (_press.isNotEmpty || _pressAt.isNotEmpty) {
-      final found = _press.isEmpty ? null : _findText(context, _press);
+    Future<void> press(String label, String pressAt, int letGo) async {
+      if (label.isEmpty && pressAt.isEmpty) return;
+      final found = label.isEmpty ? null : _findText(context, label);
       final box = found?.findRenderObject() as RenderBox?;
-      final xy = _pressAt.isEmpty ? null : _pressAt.split(',').map(double.parse).toList();
+      final xy = pressAt.isEmpty ? null : pressAt.split(',').map(double.parse).toList();
       if (box != null || xy != null) {
         final at = xy != null ? Offset(xy[0], xy[1]) : box!.localToGlobal(box.size.center(Offset.zero));
         // As a mouse does it: it comes over the button (hover), then presses.
@@ -193,7 +199,7 @@ class _CaptureState extends State<_Capture> {
         } else {
           await Future<void>.delayed(const Duration(milliseconds: _pressHold));
         }
-        if (_letGo >= 0) {
+        if (letGo >= 0) {
           if (_frames >= 0) GlassStats.debugFrameDt = 1 / 60;
           GestureBinding.instance.handlePointerEvent(
             PointerUpEvent(
@@ -208,11 +214,14 @@ class _CaptureState extends State<_Capture> {
               await SchedulerBinding.instance.endOfFrame;
             }
           } else {
-            await Future<void>.delayed(Duration(milliseconds: _letGo));
+            await Future<void>.delayed(Duration(milliseconds: letGo));
           }
         }
       }
     }
+    await press(_press, _pressAt, _letGo);
+    if (!mounted) return;
+    await press(_press2, '', _letGo2);
     if (GlassStats.enabled) {
       await Future<void>.delayed(const Duration(milliseconds: _statsMs));
       final n = _timings.length;

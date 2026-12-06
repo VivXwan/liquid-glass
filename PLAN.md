@@ -165,8 +165,19 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     round the ends; disabled items stay reachable and are faded. Compared with the site at rest,
     with Back's word in and with Archive pressed: they match, apart from the icons (Material in
     place of Hugeicons) and More's menu, which comes with step 20.*
-12. **Action Button** (`glass-action-button.tsx`). An arrow that floats apart as a droplet and melts back
+12. ✅ **Action Button** (`glass-action-button.tsx`). An arrow that floats apart as a droplet and melts back
     when pressed; it stays pending while its async action runs.
+    *Done: `GlassActionButton` (three sizes, any material) with pending, success and error
+    labels, `resetAfter` and `resetKey`. The arrow is a `GlassDrop` that melts into the body on a
+    press and stays merged while the action runs and after it succeeds; the spinner, check (drawn
+    in) and arrow are painted as the original's strokes. A success pulses the glass, held until the
+    label is in (`pulseHold`); labels change letter by letter (`GlassSwap` gained `turn`, to replay
+    a label that keeps its words). While busy the glass takes no new hover or press but keeps the
+    one it has and still nods and pulses (`GlassLayer.busy`, the original's `aria-disabled`):
+    without it the merged body came out ~15 px narrower than the site's. A screen reader hears the
+    idle label as the name and the state as a live region. Compared with the site (its sweep turned
+    off, action.mjs) at rest, pending, success, after Start over and plain: they match, the body
+    within the few px Geist lays out wider. The sweep (`sweep`) comes with step 28.*
 13. **Slide to Confirm** (`glass-slide-to-confirm.tsx`). A glass thumb dragged along a track; it springs back
     if let go early and runs the action at the end.
 

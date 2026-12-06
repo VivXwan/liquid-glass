@@ -4,6 +4,7 @@ library;
 
 export 'src/engine/glass_program.dart' show GlassProgram;
 export 'src/engine/render_glass.dart' show GlassStats;
+export 'src/glass_action_button.dart';
 export 'src/glass_badge.dart';
 export 'src/glass_button.dart';
 export 'src/glass_button_group.dart';

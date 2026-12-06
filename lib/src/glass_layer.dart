@@ -68,6 +68,7 @@ class GlassLayer extends StatefulWidget {
     this.borderRadius,
     this.swell = true,
     this.enabled = true,
+    this.busy = false,
     this.pressed = false,
     this.pulse,
     this.pulseHold,
@@ -124,6 +125,10 @@ class GlassLayer extends StatefulWidget {
 
   /// `false`: the glass does not answer the pointer (a disabled control).
   final bool enabled;
+
+  /// A control at work (glass-layer.tsx `aria-disabled`): the glass takes no new hover or press,
+  /// but a hover already on it stays, and it still nods and pulses.
+  final bool busy;
 
   /// Pressed from outside the pointer (a key held on a focused control).
   final bool pressed;
@@ -251,7 +256,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   /// A press already taken by the glass innermost under it: the glass around it lets it be.
   static final _claimed = Expando<bool>('GlassLayer.pull');
 
-  bool get _pulls => Pull.on && widget.pull && widget.swell && widget.enabled;
+  bool get _pulls => Pull.on && widget.pull && widget.swell && widget.enabled && !widget.busy;
 
   bool get _hasDroplet => widget.droplet != GlassDroplet.none && _drops.isNotEmpty;
 
@@ -718,6 +723,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
 
     return MouseRegion(
       onEnter: (_) {
+        if (widget.busy) return;
         _hovered = true;
         _wake();
       },
@@ -728,7 +734,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: (e) {
-          if (!widget.enabled) return;
+          if (!widget.enabled || widget.busy) return;
           _pointerDown = true;
           _shineAt = _fromCentre(e.localPosition);
           _pressLight(e);
