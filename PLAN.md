@@ -60,9 +60,12 @@ Each step names its source in the original (`src/components/liquid-glass/`).
    droplet. One is a single droplet (Action Button); two to four bud off as a chain (Search),
    each riding along (`GlassDropRide`). The lens takes a droplet, a row and a blob, its neck,
    fade and own glass; GOOEY's motion comes with the popups (Part D). Also fixed: a button's
-   canvas keeps room for its side of a bridge (step 2 missed it). Checked in the example's
-   droplet scene at 0, 250, 300 and 1500 ms; the site was unreachable, so the side-by-side
-   with the Action Button and Search demos is still to do.*
+   canvas keeps room for its side of a bridge (step 2 missed it). Checked side by side with the
+   site (profile build, so the clock runs in real time). The Action Button is the same at rest
+   and through its split: neck at 430 ms, droplet free at 560 ms. Search, with GlassSearch's
+   own optics, matches the site at 240, 400 and 1300 ms after the buds start: the same
+   geometry, and colour within 2 levels. Its icons blurring in one by one belong to Search
+   (step 24).*
 4. **Pull** (PULL). A held button follows the pointer through a rubber band, stretches along the pull and
    swings back like gel. It can be turned off per button.
 5. **Light of a choice and a surface** (GLOW `select`, `cover`, halo). The light that fills a surface as it

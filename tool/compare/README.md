@@ -10,5 +10,8 @@ Options for `crop.mjs` (environment variables):
 - `EVAL='js'`: run a script on the page first, e.g. narrow the Button demo's first row to 3 px:
   `EVAL="(() => { const b=[...document.querySelectorAll('[data-glass-host]')].filter(b => b.textContent.trim()==='Clear'); const r=b.map(x=>x.getBoundingClientRect().top+scrollY); b[r.findIndex(t=>Math.abs(t-1960)<200)].parentElement.style.gap='3px' })()"`
   (the example's compare scene takes the same as `--dart-define=ROW_GAP=3`).
+- `EVAL_WAIT=ms`: how long to wait after `EVAL` (default 1000).
+- `HOVER='text'`: rest the pointer on the glass host whose text contains it, then wait
+  `HOVER_WAIT` ms (default 2500): the Search demo buds its droplets on hover.
 - `SETTLE=1`: resize the viewport by a pixel and back, then wait 3 s, so every glass has
   re-read its surroundings once all of it has drawn.

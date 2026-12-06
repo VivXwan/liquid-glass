@@ -9,7 +9,13 @@ await page.waitForTimeout(2000)
 // EVAL='js': run it on the page first (to change the demo, say), then wait for the glass to follow.
 if (process.env.EVAL) {
   await page.evaluate(process.env.EVAL)
-  await page.waitForTimeout(1000)
+  await page.waitForTimeout(+(process.env.EVAL_WAIT ?? 1000))
+}
+// HOVER='text': rest the pointer on the glass whose text contains it, for HOVER_WAIT ms (default 2500).
+if (process.env.HOVER !== undefined) {
+  const r = await page.evaluate((t) => { const b = [...document.querySelectorAll('[data-glass-host]')].find((b) => b.textContent.includes(t)).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] }, process.env.HOVER)
+  await page.mouse.move(r[0], r[1])
+  await page.waitForTimeout(+(process.env.HOVER_WAIT ?? 2500))
 }
 // SETTLE=1: resize the viewport by a pixel and back, then wait, so every glass re-reads its
 // surroundings once all of it has drawn (the original retakes the rim's picture only then).
