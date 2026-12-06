@@ -18,13 +18,14 @@ import 'group.dart';
 import 'scroll.dart';
 import 'slide.dart';
 import 'slider.dart';
+import 'switch.dart';
 import 'tabs.dart';
 
 /// Capture mode, for checking the look without a person at the screen:
 ///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
 /// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
 /// the path) and quits. Options, each a --dart-define:
-///   SCENE=demo|compare|scroll|droplet|choice|badge|card|tabs|group|action|slide|slider  which scene (default demo;
+///   SCENE=demo|compare|scroll|droplet|choice|badge|card|tabs|group|action|slide|slider|switch  which scene (default demo;
 ///                               DARK=true: the card and tabs scenes on a dark page)
 ///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
@@ -85,6 +86,7 @@ class DemoApp extends StatelessWidget {
       'action' => const ActionScene(),
       'slide' => const SlideScene(),
       'slider' => const SliderScene(),
+      'switch' => const SwitchScene(),
       _ => const GlassScope(child: DemoPage()),
     };
     return MaterialApp(

@@ -16,5 +16,6 @@ export 'src/glass_scope.dart';
 export 'src/glass_swap.dart';
 export 'src/glass_slide_to_confirm.dart';
 export 'src/glass_slider.dart';
+export 'src/glass_switch.dart';
 export 'src/glass_tabs.dart';
 export 'src/glass_tempo.dart';

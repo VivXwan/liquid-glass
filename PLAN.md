@@ -214,7 +214,13 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     track jumps there; keys step it (Page Up/Down a tenth, Home, End); a screen reader hears a
     slider. Compared with the site's Brightness demo (slider.mjs) at rest, held and dragged: the
     lens within 5–8 levels (p95), the rest within 1.*
-16. **Switch** (`Switch.tsx`): a knob that swells into a clear lens as it crosses the track.
+16. ✅ **Switch** (`Switch.tsx`): a knob that swells into a clear lens as it crosses the track.
+    *Done: `GlassSwitch` (three sizes, label and description on either side, colour, lens scale,
+    refraction, knob bounce). The white knob swells into the controls' lens while held or
+    crossing, the track's colour fades in with it; a tap, a drag past half way or a flick
+    toggles, as do the label, Space and Enter; a screen reader hears a toggle. Compared with the
+    site's demo (switch.mjs) on, held and off: within 1 level (p95); only the label's text sits a
+    pixel apart.*
 17. **Checkbox** (`Checkbox.tsx`): the box and its mark always seen through a cap of glass.
 
 ### Part D: surfaces that grow out of their button
