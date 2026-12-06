@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'choice.dart';
 import 'compare.dart';
 import 'droplet.dart';
 import 'scroll.dart';
@@ -16,9 +17,11 @@ import 'scroll.dart';
 ///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
 /// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
 /// the path) and quits. Options, each a --dart-define:
-///   SCENE=demo|compare|scroll|droplet   which scene (default demo)
+///   SCENE=demo|compare|scroll|droplet|choice   which scene (default demo)
 ///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
+///   PRESS_AT=x,y                or at this point (logical px from the top-left)
+///   PRESS_HOLD=ms               how long the press is held before the capture (default 450)
 ///   DRAG=dx,dy                  then glide the held pointer this far over 200 ms, and hold it there
 ///   DRAG_HOLD=ms                how long it is held there before the capture (default 450)
 ///   LET_GO=ms                   then let go, and capture this long after
@@ -33,6 +36,8 @@ const _press = String.fromEnvironment('PRESS');
 const _scroll = String.fromEnvironment('SCROLL');
 const _captureDpr = String.fromEnvironment('CAPTURE_DPR', defaultValue: '2');
 const _captureAt = int.fromEnvironment('CAPTURE_AT', defaultValue: 1500);
+const _pressAt = String.fromEnvironment('PRESS_AT');
+const _pressHold = int.fromEnvironment('PRESS_HOLD', defaultValue: 450);
 const _drag = String.fromEnvironment('DRAG');
 const _dragHold = int.fromEnvironment('DRAG_HOLD', defaultValue: 450);
 const _letGo = int.fromEnvironment('LET_GO', defaultValue: -1);
@@ -50,6 +55,7 @@ class DemoApp extends StatelessWidget {
       'compare' => const CompareScene(),
       'scroll' => ScrollScene(controller: _scrollController),
       'droplet' => const DropletScene(),
+      'choice' => const ChoiceScene(),
       _ => const GlassScope(child: DemoPage()),
     };
     return MaterialApp(
@@ -111,11 +117,12 @@ class _CaptureState extends State<_Capture> {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     if (!mounted) return;
-    if (_press.isNotEmpty) {
-      final found = _findText(context, _press);
-      if (found != null) {
-        final box = found.findRenderObject()! as RenderBox;
-        final at = box.localToGlobal(box.size.center(Offset.zero));
+    if (_press.isNotEmpty || _pressAt.isNotEmpty) {
+      final found = _press.isEmpty ? null : _findText(context, _press);
+      final box = found?.findRenderObject() as RenderBox?;
+      final xy = _pressAt.isEmpty ? null : _pressAt.split(',').map(double.parse).toList();
+      if (box != null || xy != null) {
+        final at = xy != null ? Offset(xy[0], xy[1]) : box!.localToGlobal(box.size.center(Offset.zero));
         // As a mouse does it: it comes over the button (hover), then presses.
         GestureBinding.instance.handlePointerEvent(
           PointerAddedEvent(position: at, kind: PointerDeviceKind.mouse),
@@ -153,7 +160,7 @@ class _CaptureState extends State<_Capture> {
           }
           await Future<void>.delayed(Duration(milliseconds: _dragHold));
         } else {
-          await Future<void>.delayed(const Duration(milliseconds: 450));
+          await Future<void>.delayed(const Duration(milliseconds: _pressHold));
         }
         if (_letGo >= 0) {
           GestureBinding.instance.handlePointerEvent(

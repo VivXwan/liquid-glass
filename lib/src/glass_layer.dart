@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 
 import 'engine/constants.dart';
 import 'engine/glass_lens.dart';
@@ -73,7 +74,24 @@ class GlassLayer extends StatefulWidget {
     this.fallback,
     this.droplet = GlassDroplet.none,
     this.pull = true,
+    this.choices = true,
   });
+
+  /// Lights the glass layer around [context] once, at its centre, with no press behind it: for
+  /// glass that has landed by itself (an item that has opened). A button takes the light of a
+  /// press, a surface the soft light of a choice; [press] gives a surface a button's light,
+  /// spilling past its edge (a thumb that has ended a slide). Nothing where there is no glass.
+  static void light(BuildContext context, {bool press = false}) {
+    context.findAncestorStateOfType<_GlassLayerState>()?._lightUp(press: press);
+  }
+
+  /// The press's light on the glass layer around [context] this frame (null: none), for tests.
+  @visibleForTesting
+  static GlassGlow? debugGlowOf(BuildContext context) {
+    final state = context.findAncestorStateOfType<_GlassLayerState>();
+    if (state == null) return null;
+    return state._glowNow(state.widget.swell ? math.max(0.5, state._scale.x) : 1.0);
+  }
 
   final Widget child;
   final GlassMaterial material;
@@ -127,6 +145,10 @@ class GlassLayer extends StatefulWidget {
   /// glass that does not [swell] is never pulled.
   final bool pull;
 
+  /// A surface (glass that does not [swell]): a [GlassChoice] pressed in it lights it softly
+  /// around itself. `false`: it brings that light itself, or wants none.
+  final bool choices;
+
   /// What shows where the glass cannot be drawn (no Impeller), and until it first is.
   /// Left out: a plain frosted or filled shape, as the original's CSS look.
   final Widget? fallback;
@@ -165,10 +187,24 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   Size _size = Size.zero;
 
   // The light of a press (GLOW): where it landed (from the centre), how much, how long it holds.
+  // A choice pressed in a surface takes the same light with GLOW's `select` values, measured in
+  // the choice's height (`_flashChoice`, `_flashHeight`); `_flashHalo` lets it spill past the
+  // edge. What holds it: the pointer that pressed (`_flashBy`) or a key on a choice.
   double _flashLevel = 0;
   double _flashHold = 0;
   Offset _flashAt = Offset.zero;
   double _small = 0;
+  double _flashHeight = 0;
+  bool _flashChoice = false;
+  bool _flashHalo = false;
+  int? _flashBy;
+  bool _flashKey = false;
+
+  /// Where the press landed, from the centre: the white of a press (LIGHT) is laid there.
+  Offset _shineAt = Offset.zero;
+
+  /// A press already lit by the glass innermost under it.
+  static final _lit = Expando<bool>('GlassLayer.flash');
 
   // A pulse: seconds of its swell left; how much the content bends with it.
   double _settle = 0;
@@ -263,7 +299,10 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   void didUpdateWidget(GlassLayer old) {
     super.didUpdateWidget(old);
     if (old.pressed != widget.pressed) {
-      if (widget.pressed) _flash(null);
+      if (widget.pressed && widget.swell) {
+        _flash(null);
+        _shineAt = Offset.zero;
+      }
       _wake();
     }
     if (!identical(old.pulse, widget.pulse) && old.pulse != widget.pulse) _playPulse();
@@ -382,19 +421,99 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     return moving;
   }
 
-  /// A press lets light in where it lands ([at], from the top-left), or at the centre.
-  void _flash(Offset? at) {
-    if (!widget.swell || _size.isEmpty) return;
+  /// Where [at] (from the top-left) lies from the centre, kept inside the glass; the centre for null.
+  Offset _fromCentre(Offset? at) {
+    if (at == null) return Offset.zero;
     final c = _size.center(Offset.zero);
-    final p = at ?? c;
-    _flashAt = Offset(
-      (p.dx - c.dx).clamp(-_size.width / 2, _size.width / 2),
-      (p.dy - c.dy).clamp(-_size.height / 2, _size.height / 2),
+    return Offset(
+      (at.dx - c.dx).clamp(-_size.width / 2, _size.width / 2),
+      (at.dy - c.dy).clamp(-_size.height / 2, _size.height / 2),
     );
-    _small = 1 - smooth(2, 2.4, _size.width / math.max(_size.height, 1));
+  }
+
+  /// Lets light in where a press lands ([at], from the top-left), or at the centre (engine.ts
+  /// `flash`). Presses that land before the last has faded add up. [choice]: the height of a
+  /// choice pressed in this surface, whose soft light it is. [halo]: it spills past the edge.
+  void _flash(Offset? at, {double? choice, bool halo = false}) {
+    if (_size.isEmpty) return;
+    // A light that is still bright keeps spreading from where it is: only a fresh one starts small.
+    if (_glow.x < 0.08) _spread.snap(0);
+    _flashAt = _fromCentre(at);
+    _flashChoice = choice != null;
+    _flashHalo = halo;
+    _flashHeight = choice ?? _size.height;
+    // (A surface takes the wide set of values, whatever its own shape.)
+    _small = choice != null ? 0 : 1 - smooth(2, 2.4, _size.width / math.max(_flashHeight, 1));
     final tune = GlowTune.mixed(_small);
-    _flashLevel = math.min(math.max(_glow.x, 0) + 1, tune.stack);
+    _flashLevel = math.min(math.max(_glow.x, 0) + (choice != null ? tune.select : 1), tune.stack);
     _flashHold = tune.hold;
+  }
+
+  /// The press's light as the lens takes it this frame (engine.ts `flashOf`), or none. The canvas
+  /// is scaled with the glass ([s]): the light is measured on the host, so it is divided by that.
+  GlassGlow? _glowNow(double s) {
+    if (_glow.x <= 0.004) return null;
+    final tune = GlowTune.mixed(_small);
+    final far = clamp01(_spread.x);
+    return GlassGlow(
+      x: _flashAt.dx / s,
+      y: _flashAt.dy / s,
+      r: _flashHeight * (_flashChoice ? tune.selectReach + tune.selectSpread * far : tune.reach + tune.spread * far),
+      amount: math.max(0, _glow.x) * tune.amount,
+      halo: _flashHalo ? GlassHalo(amount: tune.halo) : null,
+    );
+  }
+
+  /// Lights the glass once at its centre, with no press behind it (glass-layer.tsx `lightGlass`):
+  /// a button takes the light of a press, a surface the soft light of a choice; [press] gives a
+  /// surface the button's light instead, spilling past its edge.
+  void _lightUp({bool press = false}) {
+    if (!widget.enabled || _reduceMotion) return;
+    if (widget.swell) {
+      _flash(null);
+    } else if (press) {
+      _flash(null, halo: true);
+    } else {
+      _flash(null, choice: _size.height);
+    }
+    _wake();
+  }
+
+  /// A key chose [choice] in this surface: its light starts at the choice's middle, and holds
+  /// while the key is down.
+  void _keyChoice(RenderBox choice) {
+    final box = context.findRenderObject();
+    if (widget.swell || !widget.choices || !widget.enabled || _reduceMotion || box is! RenderBox || !box.attached) return;
+    final at = MatrixUtils.transformPoint(choice.getTransformTo(box), choice.size.center(Offset.zero));
+    _flash(at, choice: choice.size.height);
+    _flashKey = true;
+    _wake();
+  }
+
+  void _keyUp() {
+    if (!_flashKey) return;
+    _flashKey = false;
+    _wake();
+  }
+
+  /// A press lights the innermost glass under it that takes one: a button where it lands, or a
+  /// surface around a choice pressed in it ([GlassChoice]).
+  void _pressLight(PointerDownEvent e) {
+    if (e.buttons & kPrimaryButton == 0 || _reduceMotion) return;
+    final press = e.original ?? e;
+    if (_lit[press] == true) return;
+    final chosen = GlassChoice._chosen[press];
+    if (widget.swell) {
+      _flash(e.localPosition);
+    } else if (chosen != null && widget.choices && chosen.mounted) {
+      final box = chosen.context.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return;
+      _flash(e.localPosition, choice: box.size.height);
+    } else {
+      return;
+    }
+    _lit[press] = true;
+    _flashBy = e.pointer;
   }
 
   void _playPulse() {
@@ -491,7 +610,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
 
       // The light of a press (GLOW): comes up, holds a moment, fades as it spreads.
       final tune = GlowTune.mixed(_small);
-      final lit = _held || _flashHold > 0;
+      final lit = _flashBy != null || _flashKey || (widget.pressed && widget.swell) || _flashHold > 0;
       final holding = _flashHold > 0;
       _flashHold = math.max(0, _flashHold - dt);
       final a = _glow.step(lit ? _flashLevel : 0, SpringSpec(lit ? tune.riseSpeed : tune.fadeSpeed, 1), dt);
@@ -620,7 +739,8 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
         onPointerDown: (e) {
           if (!widget.enabled) return;
           _pointerDown = true;
-          _flash(e.localPosition);
+          _shineAt = _fromCentre(e.localPosition);
+          _pressLight(e);
           _claim(e);
           _wake();
         },
@@ -633,11 +753,13 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
         onPointerUp: (e) {
           _pointerDown = false;
           if (_by?.id == e.pointer) _by = null;
+          if (_flashBy == e.pointer) _flashBy = null;
           _wake();
         },
         onPointerCancel: (e) {
           _pointerDown = false;
           if (_by?.id == e.pointer) _by = null;
+          if (_flashBy == e.pointer) _flashBy = null;
           _wake();
         },
         child: _SizeReporter(onSize: (size) => _size = size, child: hosted),
@@ -777,7 +899,6 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       border = mixRgb(color, rgbOf(widget.borderColor!), widget.borderColor!.a);
     }
 
-    final tune = GlowTune.mixed(_small);
     final pageL = luminanceOf(surface);
     final bevel = lerp(designHeight * 0.42, 62, pc);
     final viewport = MediaQuery.sizeOf(context);
@@ -859,18 +980,11 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       mirrorHeight: clear ? sh : null,
       lightAim: aim,
       lightMix: o.cursorLight ? _pointerMix : 0,
-      glow: _glow.x > 0.004
-          ? GlassGlow(
-              x: _flashAt.dx / s,
-              y: _flashAt.dy / s,
-              r: h * (tune.reach + tune.spread * clamp01(_spread.x)),
-              amount: math.max(0, _glow.x) * tune.amount,
-            )
-          : null,
+      glow: _glowNow(s),
       light: _shine.x > 0
           ? (
-              x: _flashAt.dx / s,
-              y: _flashAt.dy / s,
+              x: _shineAt.dx / s,
+              y: _shineAt.dy / s,
               r: clamp01(PressLight.size * 2 * math.max(hx, hy), PressLight.sizeMin, PressLight.sizeMax),
               amount: clamp01(_shine.x) * clamp01(lerp(PressLight.strengthDark, PressLight.strength, smooth(0.25, 0.6, pageL))),
             )
@@ -889,6 +1003,70 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       ],
     );
   }
+}
+
+/// A choice inside a surface: an option, a menu item, a row to pick. Pressed (or chosen with
+/// Space or Enter while focus is inside it), the surface it sits on lights up softly around it
+/// (GLOW `select`): a wide light that stays inside the glass. A button needs none of this: it
+/// takes the light of a press itself.
+class GlassChoice extends StatefulWidget {
+  const GlassChoice({super.key, this.enabled = true, required this.child});
+
+  /// `false`: a disabled choice lights nothing.
+  final bool enabled;
+  final Widget child;
+
+  /// The choice a press landed on, for the surface below it (the press reaches it first).
+  static final _chosen = Expando<_GlassChoiceState>('GlassChoice');
+
+  @override
+  State<GlassChoice> createState() => _GlassChoiceState();
+}
+
+class _GlassChoiceState extends State<GlassChoice> {
+  _GlassLayerState? _keyed;
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    final key = e.logicalKey;
+    if (key != LogicalKeyboardKey.space && key != LogicalKeyboardKey.enter && key != LogicalKeyboardKey.numpadEnter) {
+      return KeyEventResult.ignored;
+    }
+    if (e is KeyDownEvent && widget.enabled) {
+      // The surface it sits on: the nearest glass that does not swell.
+      _GlassLayerState? surface;
+      context.visitAncestorElements((el) {
+        if (el is StatefulElement && el.state is _GlassLayerState && !(el.state as _GlassLayerState).widget.swell) {
+          surface = el.state as _GlassLayerState;
+          return false;
+        }
+        return true;
+      });
+      final box = context.findRenderObject();
+      if (surface != null && box is RenderBox && box.hasSize) {
+        _keyed = surface;
+        surface!._keyChoice(box);
+      }
+    } else if (e is KeyUpEvent) {
+      _keyed?._keyUp();
+      _keyed = null;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  void dispose() {
+    _keyed?._keyUp();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (e) {
+      if (widget.enabled) GlassChoice._chosen[e.original ?? e] = this;
+    },
+    child: Focus(canRequestFocus: false, skipTraversal: true, onKeyEvent: _onKey, child: widget.child),
+  );
 }
 
 /// The pointer that holds a glass to pull it: where it pressed and where it is (on screen), and

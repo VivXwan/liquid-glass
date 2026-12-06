@@ -19,3 +19,8 @@ Options for `crop.mjs` (environment variables):
   the same as `--dart-define`s (`PRESS="Hold and drag" DRAG=120,40 LET_GO=120`).
 - `SETTLE=1`: resize the viewport by a pixel and back, then wait 3 s, so every glass has
   re-read its surroundings once all of it has drawn.
+
+The example's capture can also press a point (`PRESS_AT=x,y`, logical px) and hold it for
+`PRESS_HOLD` ms. `SCENE=choice` is the Card demo's second card in dark mode, at (40, 40), with
+its first row a choice: the site's side is captured by hiding the demo's moving rows and marking
+that row `data-glass-item` before the press (`DARK=1 node choice.mjs OUT_DIR`).

@@ -75,8 +75,18 @@ Each step names its source in the original (`src/components/liquid-glass/`).
    Checked against the site's Button `pull` row (profile build, 2× crops): dragged (120, 40),
    held, and 120 and 250 ms after letting go, the edges agree within 1 px, and it melts into
    "Stays put" the same way. A pull costs no more than a press (0.27 ms of glass a frame).*
-5. **Light of a choice and a surface** (GLOW `select`, `cover`, halo). The light that fills a surface as it
+5. ✅ **Light of a choice and a surface** (GLOW `select`, `cover`, halo). The light that fills a surface as it
    opens, and the softer light around an option chosen in it.
+   *Done: a press now lights only the innermost glass under it: a button where it lands, or a
+   surface around a `GlassChoice` pressed in it (or chosen with Space or Enter), with GLOW's
+   `select` values measured in the choice's height. `GlassLayer.choices: false` opts a surface
+   out. `GlassLayer.light(context)` lights glass that lands by itself (a press's light on a
+   button; a choice's on a surface, or a press's spilling past its edge with `press: true`).
+   The lens takes the light's `blob` share and its halo. The `cover` light grows with a surface
+   as it opens, so it comes with GlassPopup (step 18); its values are in `GlowTune`. Checked
+   against the site's Card demo in dark mode (its first row marked a choice, pressed): held,
+   the light is within 4 levels of the site's along both axes. At 60 ms in and 300 ms after
+   letting go, the port is 10–20 ms behind, the capture's usual lag.*
 6. **Fallbacks and accessibility.** Reduced motion freezes springs at their targets. Reduced transparency,
    no Impeller (web) or a shader that fails to load gives the original's plain CSS look. Semantics and
    keyboard focus on every glass control.

@@ -37,34 +37,61 @@ abstract final class Swell {
 }
 
 /// The light a press lets into a button (engine.ts `GLOW`, and `GLOW_SMALL` for small ones).
+///
+/// A choice pressed inside a surface (an option, a menu item, a [GlassChoice]) lights that
+/// surface around itself with the `select` values: this much of a press, a wide soft light
+/// measured in the choice's own height (`selectReach` at first, `selectSpread` more as it fades),
+/// gone once the surface is `selectLeave` of the way back in. The press that opens a surface grows
+/// with it until it covers it whole (`cover` × its diagonal), lets go once it is `coverUntil`
+/// open and fades at `coverFadeSpeed`. `halo`: how much of the light spills past an open
+/// surface's edge.
 class GlowTune {
   const GlowTune({
     this.amount = 3.55,
     this.stack = 3,
+    this.select = 0.45,
+    this.selectReach = 1.6,
+    this.selectSpread = 1.2,
+    this.selectLeave = 0.5,
     this.reach = 1.65,
     this.spread = 3,
     this.hold = 0.2,
     this.riseSpeed = 60,
     this.fadeSpeed = 5.5,
     this.spreadSpeed = 5,
+    this.cover = 0.9,
+    this.coverUntil = 0.1,
+    this.coverFadeSpeed = 10,
+    this.halo = 0.35,
   });
-  final double amount, stack, reach, spread, hold, riseSpeed, fadeSpeed, spreadSpeed;
+  final double amount, stack, select, selectReach, selectSpread, selectLeave, reach, spread, hold;
+  final double riseSpeed, fadeSpeed, spreadSpeed, cover, coverUntil, coverFadeSpeed, halo;
 
   static const regular = GlowTune();
-  static const small = GlowTune(reach: 0.7, spread: 0.7, riseSpeed: 24);
+  static const small = GlowTune(reach: 0.7, spread: 0.7, riseSpeed: 24, coverUntil: 0.5);
 
   /// Between the two sets, `small` of the way (0–1).
   static GlowTune mixed(double small) {
-    double l(double a, double b) => a + (b - a) * small;
+    if (small <= 0) return regular;
+    if (small >= 1) return GlowTune.small;
+    double l(double Function(GlowTune) f) => f(regular) + (f(GlowTune.small) - f(regular)) * small;
     return GlowTune(
-      amount: l(regular.amount, GlowTune.small.amount),
-      stack: l(regular.stack, GlowTune.small.stack),
-      reach: l(regular.reach, GlowTune.small.reach),
-      spread: l(regular.spread, GlowTune.small.spread),
-      hold: l(regular.hold, GlowTune.small.hold),
-      riseSpeed: l(regular.riseSpeed, GlowTune.small.riseSpeed),
-      fadeSpeed: l(regular.fadeSpeed, GlowTune.small.fadeSpeed),
-      spreadSpeed: l(regular.spreadSpeed, GlowTune.small.spreadSpeed),
+      amount: l((t) => t.amount),
+      stack: l((t) => t.stack),
+      select: l((t) => t.select),
+      selectReach: l((t) => t.selectReach),
+      selectSpread: l((t) => t.selectSpread),
+      selectLeave: l((t) => t.selectLeave),
+      reach: l((t) => t.reach),
+      spread: l((t) => t.spread),
+      hold: l((t) => t.hold),
+      riseSpeed: l((t) => t.riseSpeed),
+      fadeSpeed: l((t) => t.fadeSpeed),
+      spreadSpeed: l((t) => t.spreadSpeed),
+      cover: l((t) => t.cover),
+      coverUntil: l((t) => t.coverUntil),
+      coverFadeSpeed: l((t) => t.coverFadeSpeed),
+      halo: l((t) => t.halo),
     );
   }
 }

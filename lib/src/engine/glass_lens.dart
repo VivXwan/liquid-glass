@@ -37,9 +37,20 @@ class GlassRefraction {
 }
 
 /// A press's light (engine.ts `GlassLens.glow`): centre from the body's centre and reach in px.
+/// It brightens all the glass near it alike, a melted blob included, unless [blob] says how much
+/// of it the blob takes (0 keeps it to the body). [halo] lets it spill past one edge, the body's
+/// or the blob's (how much, 0–1): there it brightens the page's colour the same way.
 class GlassGlow {
-  const GlassGlow({required this.x, required this.y, required this.r, required this.amount});
-  final double x, y, r, amount;
+  const GlassGlow({required this.x, required this.y, required this.r, required this.amount, this.blob = 1, this.halo});
+  final double x, y, r, amount, blob;
+  final GlassHalo? halo;
+}
+
+/// Light spilling past the edge of the body, or of the blob.
+class GlassHalo {
+  const GlassHalo({this.aroundBlob = false, required this.amount});
+  final bool aroundBlob;
+  final double amount;
 }
 
 /// Fine-tuning that reaches the shader (engine.ts `GlassLens.tune`): each × the kit's own,
@@ -333,7 +344,12 @@ class GlassLens {
 
     final g = glow;
     set(UniformLayout.uGlow, [(g?.x ?? 0) / unit, (g?.y ?? 0) / unit, (g?.r ?? 0) / unit, math.max(0.0, g?.amount ?? 0)]);
-    set(UniformLayout.uGlowBlob, [1]);
+    set(UniformLayout.uGlowBlob, [clamp01(g?.blob ?? 1)]);
+    final halo = g?.halo;
+    set(UniformLayout.uGlowHalo, [
+      halo == null || g!.amount <= 0 ? 0 : (halo.aroundBlob && blob != null ? 2 : 1),
+      clamp01(halo?.amount ?? 0),
+    ]);
     final l = light;
     set(UniformLayout.uLight, l != null ? [l.x / unit, l.y / unit, l.r / unit, l.amount] : [0, 0, 1, 0]);
 
