@@ -31,6 +31,10 @@ Widget _wide({bool pull = true}) => GlassButton(
 );
 
 void main() {
+  // No shader in tests: the glass moves as if it were drawn.
+  setUp(() => GlassLayer.debugAssumeDrawn = true);
+  tearDown(() => GlassLayer.debugAssumeDrawn = false);
+
   testWidgets(
     'a held button follows past its edge, a little way, and swings back like gel',
     (tester) async {

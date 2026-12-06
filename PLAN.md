@@ -87,9 +87,18 @@ Each step names its source in the original (`src/components/liquid-glass/`).
    against the site's Card demo in dark mode (its first row marked a choice, pressed): held,
    the light is within 4 levels of the site's along both axes. At 60 ms in and 300 ms after
    letting go, the port is 10–20 ms behind, the capture's usual lag.*
-6. **Fallbacks and accessibility.** Reduced motion freezes springs at their targets. Reduced transparency,
+6. ✅ **Fallbacks and accessibility.** Reduced motion freezes springs at their targets. Reduced transparency,
    no Impeller (web) or a shader that fails to load gives the original's plain CSS look. Semantics and
    keyboard focus on every glass control.
+   *Done: glass that is not drawn (no Impeller, the shader not loaded or failed, or drawn plainly)
+   shows the original's CSS look and holds still, as the site's does without WebGL: no swell,
+   pull or light. Flutter is not told of the system's "reduce transparency", so
+   `GlassScope.reduceTransparency` takes it from the app; left out, the system's high contrast
+   decides, and nested scopes inherit it. The plain look now has Tailwind 4's `shadow-sm`, painted
+   only outside the box as CSS does, and tinted glass keeps its line. Checked against the site with
+   WebGL off (the Button props demo): fills, lines and shadows within 1 level; the frost over
+   colour within 6. Reduced motion was done with each feature; GlassButton has had its semantics,
+   focus ring and keys since step 1, and GlassChoice chooses with Space and Enter (step 5).*
 7. **Android OpenGL ES.** Flip y (`uFlipY`) when the backend needs it, and check on an emulator with
    OpenGL ES forced.
 

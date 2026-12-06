@@ -12,6 +12,10 @@ Widget _app(Widget child, {Color surface = const Color(0xFFECECEE)}) => Material
     );
 
 void main() {
+  // No shader in tests: the glass moves as if it were drawn.
+  setUp(() => GlassLayer.debugAssumeDrawn = true);
+  tearDown(() => GlassLayer.debugAssumeDrawn = false);
+
   group('GlassSwap', () {
     testWidgets('plays nothing for its first child', (tester) async {
       await tester.pumpWidget(_app(const GlassSwap(child: Text('Save'))));

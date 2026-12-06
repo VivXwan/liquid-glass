@@ -17,6 +17,8 @@ Options for `crop.mjs` (environment variables):
 - `DRAG='dx,dy'`: with a press, glide the pointer that far over 200 ms and hold it there
   `DRAG_HOLD` ms (default 450); `LET_GO=ms` then lets go and waits that long. The example takes
   the same as `--dart-define`s (`PRESS="Hold and drag" DRAG=120,40 LET_GO=120`).
+- `NOGL=1`: launch with WebGL off, so the site shows its plain CSS look (the example's
+  `--dart-define=PLAIN=true`).
 - `SETTLE=1`: resize the viewport by a pixel and back, then wait 3 s, so every glass has
   re-read its surroundings once all of it has drawn.
 

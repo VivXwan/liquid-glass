@@ -85,6 +85,10 @@ class GlassLayer extends StatefulWidget {
     context.findAncestorStateOfType<_GlassLayerState>()?._lightUp(press: press);
   }
 
+  /// Tests have no shader: set this to have glass move as if it were drawn (its plain look shows).
+  @visibleForTesting
+  static bool debugAssumeDrawn = false;
+
   /// The press's light on the glass layer around [context] this frame (null: none), for tests.
   @visibleForTesting
   static GlassGlow? debugGlowOf(BuildContext context) {
@@ -333,6 +337,13 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   }
 
   bool get _reduceMotion => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  /// The glass is drawn: its shader has loaded and it is not drawn plainly. Glass that is not
+  /// (the original's CSS look) holds still: it does not swell, move or light up.
+  bool _drawn = false;
+
+  /// Reduced motion, or glass not drawn: every spring rests at its target.
+  bool get _still => _reduceMotion || !_drawn;
   bool get _held => _pointerDown || widget.pressed;
 
   void _wake() {
@@ -353,7 +364,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   /// A press holds the innermost glass under it that can be pulled, and it is followed wherever
   /// the pointer goes until it lets go (the press is delivered to the innermost glass first).
   void _claim(PointerDownEvent e) {
-    if (!_pulls || _reduceMotion || e.buttons & kPrimaryButton == 0) return;
+    if (!_pulls || _still || e.buttons & kPrimaryButton == 0) return;
     final press = e.original ?? e;
     if (_claimed[press] == true) return;
     _claimed[press] = true;
@@ -468,7 +479,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   /// a button takes the light of a press, a surface the soft light of a choice; [press] gives a
   /// surface the button's light instead, spilling past its edge.
   void _lightUp({bool press = false}) {
-    if (!widget.enabled || _reduceMotion) return;
+    if (!widget.enabled || _still) return;
     if (widget.swell) {
       _flash(null);
     } else if (press) {
@@ -483,7 +494,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   /// while the key is down.
   void _keyChoice(RenderBox choice) {
     final box = context.findRenderObject();
-    if (widget.swell || !widget.choices || !widget.enabled || _reduceMotion || box is! RenderBox || !box.attached) return;
+    if (widget.swell || !widget.choices || !widget.enabled || _still || box is! RenderBox || !box.attached) return;
     final at = MatrixUtils.transformPoint(choice.getTransformTo(box), choice.size.center(Offset.zero));
     _flash(at, choice: choice.size.height);
     _flashKey = true;
@@ -499,7 +510,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   /// A press lights the innermost glass under it that takes one: a button where it lands, or a
   /// surface around a choice pressed in it ([GlassChoice]).
   void _pressLight(PointerDownEvent e) {
-    if (e.buttons & kPrimaryButton == 0 || _reduceMotion) return;
+    if (e.buttons & kPrimaryButton == 0 || _still) return;
     final press = e.original ?? e;
     if (_lit[press] == true) return;
     final chosen = GlassChoice._chosen[press];
@@ -517,7 +528,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   }
 
   void _playPulse() {
-    if (!widget.swell || !widget.enabled || _reduceMotion) return;
+    if (!widget.swell || !widget.enabled || _still) return;
     if (_hovered) {
       _growX.v += _pulseKick.x;
       _growY.v += _pulseKick.y;
@@ -537,10 +548,10 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     while (_budSprings.length < _buds.length) {
       _budSprings.add(Spring());
     }
-    if (_reduceMotion) {
-      // Reduced motion freezes every spring at its target.
+    if (_still) {
+      // Reduced motion freezes every spring at its target; glass not drawn holds still.
       _press.snap(0);
-      _growX.snap(_hovered && widget.swell ? 1 : 0);
+      _growX.snap(_hovered && widget.swell && _drawn ? 1 : 0);
       _growY.snap(_growX.x);
       _scale.snap(1);
       _glow.snap(0);
@@ -657,7 +668,13 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final program = GlassProgram.program;
+    final plain = GlassScope.plainOf(context);
+    final program = plain ? null : GlassProgram.program;
+    final drawn = !plain && (program != null || GlassLayer.debugAssumeDrawn);
+    if (_drawn != drawn) {
+      _drawn = drawn;
+      _wake();
+    }
     final surface = rgbOf(GlassScope.surfaceOf(context));
     final clear = widget.material == GlassMaterial.clear;
     final o = widget.optics;
@@ -710,7 +727,12 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
                           _measureDrops(context, c.maxWidth, c.maxHeight);
                           return program == null
                               ? widget.fallback ??
-                                  _Fallback(material: widget.material, color: widget.color, radius: widget.borderRadius)
+                                  _Fallback(
+                                      material: widget.material,
+                                      color: widget.color,
+                                      border: widget.borderColor,
+                                      radius: widget.borderRadius,
+                                    )
                               : _canvas(program, c.biggest, surface, clear, darkGlass);
                         },
                       ),
@@ -1069,6 +1091,34 @@ class _GlassChoiceState extends State<GlassChoice> {
   );
 }
 
+/// Tailwind 4's `shadow-sm` (0 1px 3px 0 and 0 1px 2px -1px, both black at 10%), painted as CSS
+/// paints a box shadow: only outside the box, so a see-through box is not darkened by it.
+class _OuterShadow extends CustomPainter {
+  _OuterShadow(this.radius, this.direction);
+  final BorderRadius radius;
+  final TextDirection direction;
+
+  static const _layers = [(y: 1.0, blur: 3.0, spread: 0.0), (y: 1.0, blur: 2.0, spread: -1.0)];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = radius.resolve(direction).toRRect(Offset.zero & size);
+    canvas.save();
+    canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect((Offset.zero & size).inflate(24)), Path()..addRRect(box)));
+    for (final l in _layers) {
+      // A CSS blur of b px is a Gaussian of sigma b / 2.
+      final paint = Paint()
+        ..color = const Color(0x1A000000)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, l.blur / 2);
+      canvas.drawRRect(box.shift(Offset(0, l.y)).inflate(l.spread), paint);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_OuterShadow old) => old.radius != radius || old.direction != direction;
+}
+
 /// The pointer that holds a glass to pull it: where it pressed and where it is (on screen), and
 /// where the glass rested then and last frame; the glass's longer side.
 class _Hold {
@@ -1113,29 +1163,41 @@ class _RenderSizeReporter extends RenderProxyBox with GlassHostBox {
 }
 
 /// The look before the glass draws, and the lasting look where it cannot (glass-button.tsx `fallback`).
+/// The original's look where it cannot draw glass (glass-button.tsx `fallback`): clear glass is
+/// white frost over a 12 px blur with a faint line and Tailwind's `shadow-sm`, lighter on a dark
+/// page; tinted glass is its colour, with its line.
 class _Fallback extends StatelessWidget {
-  const _Fallback({required this.material, this.color, this.radius});
+  const _Fallback({required this.material, this.color, this.border, this.radius});
   final GlassMaterial material;
   final Color? color;
+  final Color? border;
   final BorderRadius? radius;
 
   @override
   Widget build(BuildContext context) {
     final r = radius ?? BorderRadius.circular(999);
     if (material == GlassMaterial.tinted) {
-      return DecoratedBox(decoration: BoxDecoration(color: color ?? const Color(0xFF155DFC), borderRadius: r));
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: color ?? const Color(0xFF155DFC),
+          borderRadius: r,
+          border: border != null && border!.a > 0 ? Border.all(color: border!) : null,
+        ),
+      );
     }
     final dark = ThemeData.estimateBrightnessForColor(GlassScope.surfaceOf(context)) == Brightness.dark;
-    return ClipRRect(
-      borderRadius: r,
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: dark ? Colors.white.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.6),
-            borderRadius: r,
-            border: Border.all(color: dark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.1)),
-            boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))],
+    return CustomPaint(
+      painter: _OuterShadow(r, Directionality.maybeOf(context) ?? TextDirection.ltr),
+      child: ClipRRect(
+        borderRadius: r,
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: dark ? Colors.white.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.6),
+              borderRadius: r,
+              border: Border.all(color: dark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.1)),
+            ),
           ),
         ),
       ),

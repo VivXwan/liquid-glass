@@ -29,6 +29,8 @@ class CompareScene extends StatelessWidget {
     );
     return GlassScope(
       surface: surface,
+      // PLAIN=true: the original's look where it cannot draw glass (crop.mjs NOGL=1).
+      reduceTransparency: const bool.fromEnvironment('PLAIN') ? true : null,
       child: Material(
         type: MaterialType.transparency,
         child: ColoredBox(

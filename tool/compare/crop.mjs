@@ -1,7 +1,8 @@
 import { chromium } from 'playwright'
 // crop.mjs URL OUT x y w h [press-index]
 const [url, out, x, y, w, h, press] = process.argv.slice(2)
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
+// NOGL=1: no WebGL, so the site shows its plain CSS look (the example's PLAIN=true).
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...(process.env.NOGL ? ['--disable-webgl', '--disable-webgl2'] : [])] })
 const page = await browser.newPage({ viewport: { width: 1100, height: 900 }, deviceScaleFactor: 2 })
 await page.goto(url, { waitUntil: 'networkidle' })
 await page.evaluate((top) => window.scrollTo(0, top - 200), +y)

@@ -41,6 +41,10 @@ Widget _card(GlobalKey inside, {bool choices = true, bool enabled = true}) => Gl
     );
 
 void main() {
+  // No shader in tests: the glass moves as if it were drawn.
+  setUp(() => GlassLayer.debugAssumeDrawn = true);
+  tearDown(() => GlassLayer.debugAssumeDrawn = false);
+
   testWidgets('a press lights a button where it lands, and the light fades once let go', (tester) async {
     final inside = GlobalKey();
     await tester.pumpWidget(_app(GlassButton(size: GlassButtonSize.lg, width: 200, onPressed: () {}, child: Text('Go', key: inside))));

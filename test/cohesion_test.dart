@@ -5,6 +5,10 @@ import 'package:liquid_glass_ui/src/engine/constants.dart';
 import 'package:liquid_glass_ui/src/engine/glass_neighbours.dart';
 
 void main() {
+  // No shader in tests: the glass moves as if it were drawn.
+  setUp(() => GlassLayer.debugAssumeDrawn = true);
+  tearDown(() => GlassLayer.debugAssumeDrawn = false);
+
   group('Cohesion', () {
     test('softness is 1.2 × the height, between 2 and 6 px', () {
       expect(Cohesion.softness(1), 2);
