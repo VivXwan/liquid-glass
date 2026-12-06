@@ -33,6 +33,13 @@ example's `DARK=true`, `PLAIN=true`). Build the example with `GLASS_SHADER_FROST
 the shader, as the original does, instead of in a blur pass of its own; `STRESS=n` stacks n more
 cards over the stage, and `STATS_MS` lengthens what `GLASS_STATS` watches.
 
+`SCENE=tabs` is the Tabs demos (the basic one at (40, 40), its labels in Geist, as the example
+bundles it); `node tabs.mjs OUT.png` crops the site's control (`GROUP=Billing` for the custom
+demo) after an `ACTION`: `hold:Week`, `drag:Week:80`, or `click:Year` with `FRAMES=k`, which
+drives the page's animation frames by hand and captures exactly k frames after the click. The
+example takes the same as `PRESS=Year PRESS_HOLD=0 LET_GO=0 FRAMES=k` (frames of 1/60 s each,
+`GlassStats.debugFrameDt`), so the two line up frame for frame.
+
 On Android, `android_screen.sh opengles|vulkan OUT.png [defines]` runs the example with that
 Impeller backend on the connected device or emulator and saves a screenshot: the two should
 match (they do within 2 levels on the compare and droplet scenes).

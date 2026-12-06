@@ -128,7 +128,7 @@ class _GlassBadgeState extends State<GlassBadge> with SingleTickerProviderStateM
   }
 
   void _tick(Duration now) {
-    final dt = _last == Duration.zero ? 1 / 60 : math.min((now - _last).inMicroseconds / 1e6, 1 / 30);
+    final dt = GlassStats.frameDt(_last, now);
     _last = now;
     _rate += ((_hovered ? _hoverSpeed : 1) - _rate) * math.min(1, dt * _hoverAccel);
     _offset.value += dt * widget.speed * _rate;

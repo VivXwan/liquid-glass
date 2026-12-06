@@ -26,3 +26,7 @@ abstract final class GlassProgram {
     );
   }
 }
+
+/// Tests have no shader: glass moves as if it were drawn while this is set (through
+/// [GlassLayer.debugAssumeDrawn]). Inside the package only.
+bool glassAssumeDrawn = false;

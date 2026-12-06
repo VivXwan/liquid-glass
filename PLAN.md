@@ -137,8 +137,23 @@ Each step names its source in the original (`src/components/liquid-glass/`).
    way: its GPU is barely busy. The phone measurement is left for step 34
    (`GLASS_SHADER_FROST=true` switches back to the shader's frost). Surfaces with frostMix 0.89 or
    frostEdge 1.15 (popup, dialog, toast, accordion) still frost in the shader: step 34 too.*
-10. **Tabs** (`glass-tabs.tsx`, `glass-lens.tsx`). A segmented control whose selection travels as a lens.
+10. ✅ **Tabs** (`glass-tabs.tsx`, `glass-lens.tsx`). A segmented control whose selection travels as a lens.
     The selected label rides on the lens (the original's front layer, as a widget over the glass).
+    *Done: `GlassTabs` with `GlassTabOption`s (label, icon), three sizes and the custom demo's
+    look (highlight and track colours and corners, label colours, option size). The lens is a
+    `GlassCanvas` driven as glass-lens.tsx drives its own: it leaves the flat highlight, swells
+    clear while it travels and frosts back into it, lit softly as it lands (the landing light is
+    now `GlassFlash`, shared with GlassLayer). Held on the selected option it opens in place; held
+    on another (100 ms) or dragged, glass grows out of the press while the highlight fades, and a
+    press let go there chooses (80 ms grace). The labels under the lens are painted in the colour
+    they take beneath it, cut to its shape, and the labels in the selected colour lie over it,
+    fading as it clears. Arrow keys, Home and End choose (the lens is there at once); the focus
+    ring shows only after a key, as `:focus-visible`. Compared with the site frame by frame: the
+    site's animation frames are driven by hand (tabs.mjs `FRAMES`), the example's by a fixed step
+    (`FRAMES`): at frames 4–24 of a travel the lens's place, swell, clearness and labels match;
+    held, dragged and apart likewise, in light and dark, and the plain look. Labels lay out a few
+    px wider than the site's even in Geist (the example bundles it), and the rim mirrors a little
+    more strongly (step 34).*
 11. **Button Group** (`glass-button-group.tsx`). Several buttons in one body of glass that swells as a whole.
 12. **Action Button** (`glass-action-button.tsx`). An arrow that floats apart as a droplet and melts back
     when pressed; it stays pending while its async action runs.

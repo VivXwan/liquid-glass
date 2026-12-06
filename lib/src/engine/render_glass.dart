@@ -214,6 +214,15 @@ abstract final class GlassStats {
   static const enabled = bool.fromEnvironment('GLASS_STATS');
   static const noCache = bool.fromEnvironment('GLASS_NOCACHE');
   static int calls = 0, reused = 0, micros = 0;
+
+  /// For captures that count frames: every frame moves the glass on by this many seconds,
+  /// whatever the clock says (null: real time).
+  static double? debugFrameDt;
+
+  /// The seconds a frame moves the glass on, from [last] to [now] (engine.ts `frame`): real time,
+  /// a 60th of a second on the first frame, a 30th at most.
+  static double frameDt(Duration last, Duration now) =>
+      debugFrameDt ?? (last == Duration.zero ? 1 / 60 : math.min((now - last).inMicroseconds / 1e6, 1 / 30));
   static void record(int us, {required bool reused}) {
     calls++;
     micros += us;

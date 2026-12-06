@@ -12,4 +12,5 @@ export 'src/glass_layer.dart';
 export 'src/glass_optics.dart';
 export 'src/glass_scope.dart';
 export 'src/glass_swap.dart';
+export 'src/glass_tabs.dart';
 export 'src/glass_tempo.dart';

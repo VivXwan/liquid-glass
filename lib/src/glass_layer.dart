@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'engine/constants.dart';
+import 'engine/flash.dart';
 import 'engine/glass_lens.dart';
 import 'engine/glass_neighbours.dart';
 import 'engine/glass_program.dart';
@@ -88,7 +89,9 @@ class GlassLayer extends StatefulWidget {
 
   /// Tests have no shader: set this to have glass move as if it were drawn (its plain look shows).
   @visibleForTesting
-  static bool debugAssumeDrawn = false;
+  static bool get debugAssumeDrawn => glassAssumeDrawn;
+  @visibleForTesting
+  static set debugAssumeDrawn(bool value) => glassAssumeDrawn = value;
 
   /// The press's light on the glass layer around [context] this frame (null: none), for tests.
   @visibleForTesting
@@ -185,8 +188,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   final _growX = Spring();
   final _growY = Spring();
   final _scale = Spring(1);
-  final _glow = Spring();
-  final _spread = Spring();
+  final _flashing = GlassFlash();
   final _shine = Spring();
   double _pointerMix = 0;
   Offset? _lastPointer;
@@ -195,17 +197,8 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   bool _pointerDown = false;
   Size _size = Size.zero;
 
-  // The light of a press (GLOW): where it landed (from the centre), how much, how long it holds.
-  // A choice pressed in a surface takes the same light with GLOW's `select` values, measured in
-  // the choice's height (`_flashChoice`, `_flashHeight`); `_flashHalo` lets it spill past the
-  // edge. What holds it: the pointer that pressed (`_flashBy`) or a key on a choice.
-  double _flashLevel = 0;
-  double _flashHold = 0;
-  Offset _flashAt = Offset.zero;
-  double _small = 0;
-  double _flashHeight = 0;
-  bool _flashChoice = false;
-  bool _flashHalo = false;
+  // The light of a press (GLOW, `_flashing`). What holds it: the pointer that pressed
+  // (`_flashBy`) or a key on a choice.
   int? _flashBy;
   bool _flashKey = false;
 
@@ -452,33 +445,12 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   /// choice pressed in this surface, whose soft light it is. [halo]: it spills past the edge.
   void _flash(Offset? at, {double? choice, bool halo = false}) {
     if (_size.isEmpty) return;
-    // A light that is still bright keeps spreading from where it is: only a fresh one starts small.
-    if (_glow.x < 0.08) _spread.snap(0);
-    _flashAt = _fromCentre(at);
-    _flashChoice = choice != null;
-    _flashHalo = halo;
-    _flashHeight = choice ?? _size.height;
-    // (A surface takes the wide set of values, whatever its own shape.)
-    _small = choice != null ? 0 : 1 - smooth(2, 2.4, _size.width / math.max(_flashHeight, 1));
-    final tune = GlowTune.mixed(_small);
-    _flashLevel = math.min(math.max(_glow.x, 0) + (choice != null ? tune.select : 1), tune.stack);
-    _flashHold = tune.hold;
+    _flashing.flash(_fromCentre(at), _size, choice: choice, halo: halo);
   }
 
   /// The press's light as the lens takes it this frame (engine.ts `flashOf`), or none. The canvas
   /// is scaled with the glass ([s]): the light is measured on the host, so it is divided by that.
-  GlassGlow? _glowNow(double s) {
-    if (_glow.x <= 0.004) return null;
-    final tune = GlowTune.mixed(_small);
-    final far = clamp01(_spread.x);
-    return GlassGlow(
-      x: _flashAt.dx / s,
-      y: _flashAt.dy / s,
-      r: _flashHeight * (_flashChoice ? tune.selectReach + tune.selectSpread * far : tune.reach + tune.spread * far),
-      amount: math.max(0, _glow.x) * tune.amount,
-      halo: _flashHalo ? GlassHalo(amount: tune.halo) : null,
-    );
-  }
+  GlassGlow? _glowNow(double s) => _flashing.now(s);
 
   /// Lights the glass once at its centre, with no press behind it (glass-layer.tsx `lightGlass`):
   /// a button takes the light of a press, a surface the soft light of a choice; [press] gives a
@@ -544,7 +516,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   }
 
   void _tick(Duration now) {
-    final dt = _last == Duration.zero ? 1 / 60 : math.min((now - _last).inMicroseconds / 1e6, 1 / 30);
+    final dt = GlassStats.frameDt(_last, now);
     _last = now;
     var moving = false;
     final w = _size.width, h = _size.height;
@@ -559,12 +531,10 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       _growX.snap(_hovered && widget.swell && _drawn ? 1 : 0);
       _growY.snap(_growX.x);
       _scale.snap(1);
-      _glow.snap(0);
-      _spread.snap(0);
+      _flashing.snapOut();
       _settle = _bend = _nod = 0;
       _nodDue = false;
       _bendScale = const Offset(1, 1);
-      _flashHold = 0;
       final apart = _hasDroplet && widget.droplet == GlassDroplet.apart;
       _drop.snap(apart ? 1 : 0);
       for (final b in _budSprings) {
@@ -625,13 +595,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       if (_nodDue && (apart || _drop.x < Droplet.nodAt)) _playNod();
 
       // The light of a press (GLOW): comes up, holds a moment, fades as it spreads.
-      final tune = GlowTune.mixed(_small);
-      final lit = _flashBy != null || _flashKey || (widget.pressed && widget.swell) || _flashHold > 0;
-      final holding = _flashHold > 0;
-      _flashHold = math.max(0, _flashHold - dt);
-      final a = _glow.step(lit ? _flashLevel : 0, SpringSpec(lit ? tune.riseSpeed : tune.fadeSpeed, 1), dt);
-      final b = _spread.step(lit || _glow.x > 0.004 ? 1 : 0, SpringSpec(tune.spreadSpeed, 1), dt);
-      moving |= holding || a || (b && _glow.x > 0.004);
+      moving |= _flashing.step(dt, held: _flashBy != null || _flashKey || (widget.pressed && widget.swell));
     }
 
     // White under a press (LIGHT), on every glass.
@@ -675,7 +639,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final plain = GlassScope.plainOf(context);
     final program = plain ? null : GlassProgram.program;
-    final drawn = !plain && (program != null || GlassLayer.debugAssumeDrawn);
+    final drawn = !plain && (program != null || glassAssumeDrawn);
     if (_drawn != drawn) {
       _drawn = drawn;
       _wake();
