@@ -8,8 +8,10 @@
 //  * Flutter shaders have no mipmaps (textureLod) and no derivatives (fwidth): a mip level
 //    is read as a small box of taps (backdropLod), and the edge's antialiasing width is one
 //    device pixel (uDevicePx), which is what fwidth(dist) is on an undistorted distance field.
-//  * Flutter shaders take no uniform arrays: the row of droplets (uDrops) and the glass this
-//    one melts into (COHESION, uNear*) come back as numbered uniforms in phase 1.
+//  * Flutter shaders take no uniform arrays: the glass this one melts into (COHESION, uNear*)
+//    and the droplets (uDrops) are numbered uniforms, read through accessors (uNearAt(i)).
+//  * The backdrop holds only what was painted before this glass, so glass painted after it is
+//    laid into what the rim mirrors from a few numbers (uLate*), in around().
 //  * Labels are Flutter widgets drawn over the glass, so there is no front layer (uFront).
 //  * Coordinates are y-down already: no flip, unless the backend is OpenGL ES (uFlipY).
 //  * Metal gives each uniform its own buffer slot and has 31: the values are packed into mat4s
@@ -52,11 +54,6 @@ vec3 backdropLod(vec2 p, float lod) {
 vec3 backdrop(vec2 st, float lod) {
   return backdropLod(st, lod);
 }
-// What surrounds the glass, at a point of the canvas in design units and blurred over spread.
-// (The original paints the page without this glass; the backdrop is exactly that.)
-vec3 around(vec2 d, float spread) {
-  return backdropLod(toUv(d), log2(max(spread * uUnit, 1.0)));
-}
 // Frosted glass: the backdrop under a gaussian blur of deviation sigma (design units),
 // gathered from 32 taps on a golden-angle spiral out to 2.5 deviations.
 vec3 frosted(vec2 p, float sigma) {
@@ -87,6 +84,8 @@ float roundRect(vec2 p, vec2 b, float r) {
 float bodyRect(vec2 p, vec4 r) {
   return roundRect(p, uHalf, p.x < 0.0 ? (p.y < 0.0 ? r.x : r.w) : (p.y < 0.0 ? r.y : r.z));
 }
+// A smooth union of two distance fields over k: the fusion of Liquid Glass Studio
+// (https://github.com/iyinchao/liquid-glass-studio, MIT), as the original credits it.
 float melt(float a, float b, float k) {
   float h = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0);
   return mix(a, b, h) - k * h * (1.0 - h);
@@ -113,10 +112,24 @@ float blobSoft(vec2 p) {
   }
   return max(k, 1e-3);
 }
-float shape(vec2 p) {
+float selfShape(vec2 p) {
   float s = bodyShape(p);
   if (uBlobShape.y <= 0.0) return s;
   return melt(roundRect(p - uBlob.xy, uBlob.zw, uBlobShape.x), s, blobSoft(p));
+}
+// A glass this one melts into (COHESION): a rounded box.
+float nearBox(int i, vec2 p) {
+  vec4 n = uNearAt(i);
+  return roundRect(p - n.xy, n.zw, uNearShapeAt(i).x);
+}
+// The shape: its own, melted into every glass within reach.
+float shape(vec2 p) {
+  float s = selfShape(p);
+  for (int i = 0; i < 4; i++) {
+    if (float(i) >= uNearCount) break;
+    s = melt(nearBox(i, p), s, max(uNearShapeAt(i).z, 1e-3));
+  }
+  return s;
 }
 float caster(vec2 p) {
   return uBlobShape.y > 0.0 && uBlobLine.z > 0.5 ? bodyShape(p) : shape(p);
@@ -124,7 +137,32 @@ float caster(vec2 p) {
 float field(vec2 p) {
   float f = bodyRect(p - vec2(uBodyX, 0.0), uFieldCorners);
   if (uBlobShape.y > 0.0) f = melt(roundRect(p - uBlob.xy, uBlob.zw, uBlobShape.x), f, blobSoft(p));
+  for (int i = 0; i < 4; i++) {
+    if (float(i) >= uNearCount) break;
+    vec4 n = uNearAt(i);
+    f = melt(roundRect(p - n.xy, n.zw, uNearShapeAt(i).y), f, max(uNearShapeAt(i).z, 1e-3));
+  }
   return f;
+}
+// What surrounds the glass, at a point of the canvas in design units and blurred over spread.
+// The original paints the page without this glass, every other glass included. The backdrop is
+// the page as painted so far: glass painted after this one is not in it yet, so it is laid over
+// as what it looks like from afar, its body in its colour, as soft as the gathered patch (uLate:
+// its centre from the lens centre and half size; uLateLook: its colour and corner radius).
+vec3 around(vec2 d, float spread) {
+  vec3 c = backdropLod(toUv(d), log2(max(spread * uUnit, 1.0)));
+  vec2 p = d - uCenter;
+  // The original's mip level of a box 2^L wide, read bilinearly, blurs with a deviation of half
+  // that box: an edge under it rises over about ±1.12 boxes as a smoothstep does.
+  float soft = max(spread, uDevicePx) * 1.12;
+  for (int i = 0; i < 4; i++) {
+    if (float(i) >= uLateCount) break;
+    vec4 b = uLateAt(i);
+    vec4 look = uLateLookAt(i);
+    float cover = 1.0 - smoothstep(-soft, soft, roundRect(p - b.xy, b.zw, look.w));
+    c = mix(c, look.rgb, cover);
+  }
+  return c;
 }
 float dim(float k) { return pow(clamp(k, 0.0, 1.0), 1.0 / 2.2); }
 vec3 dim(vec3 k) { return pow(clamp(k, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2)); }
@@ -167,10 +205,24 @@ void main() {
   vec2 local = px / uUnit - uCenter;
   float dist = shape(local);
 
+  // Melted into other glass (COHESION), both canvases draw one body: each its own side of the line
+  // where the two glasses are as near (side: how much nearer the nearest neighbour is here). What
+  // the look depends on is shared across the bridge: a neighbour takes r / (1 + sum r) of it, none
+  // deep in this glass, half on that line, all of it deep in its own glass. Both canvases work out
+  // the same values on the line, so it does not show. Without neighbours, each is this glass's own.
+  float side = -1.0;
+  float share = 1.0;
+  float mine = dist;
+  float nearTotal = 1.0;
+  float nearT0 = 0.0, nearT1 = 0.0, nearT2 = 0.0, nearT3 = 0.0;
+  float nearD0 = 0.0, nearD1 = 0.0, nearD2 = 0.0, nearD3 = 0.0;
   float scale = 1.0;
   float bevel = uBevel;
   float refract = uRefract;
   float blurShift = uBlurShift;
+  float shadowAmount = uShadow;
+  float shadowSoft = uShadowSoft;
+  float shadowOffset = uShadowOffset;
   float ny = local.y / uHalf.y;
   float nx = (local.x - uBodyX) / uHalf.x;
   float ly = local.y;
@@ -179,14 +231,101 @@ void main() {
   float lineAlpha = step(1e-4, uBorderWidth) * uBorderAlpha;
   float lineWidth = uBorderWidth;
   vec3 mirrorShape = vec3(uMirror.z, uReach, uSoft);
+  float glowNear = 0.0;
+  float lightNear = 0.0;
+  float ownLight = 1.0;
+  if (uNearCount > 0.0) {
+    mine = selfShape(local);
+    float nearest = 1e9;
+    float sumScale = 1.0;
+    float sumBevel = uBevel;
+    float sumRefract = uRefract;
+    vec3 sumShadow = vec3(uShadow, uShadowSoft, uShadowOffset);
+    vec3 sumPlace = vec3(ny, nx, ly);
+    vec2 sumDir = uLightDir;
+    vec3 sumLine = uBorder * lineAlpha;
+    float sumAlpha = lineAlpha;
+    float sumWidth = uBorderWidth * lineAlpha;
+    vec3 sumMirror = mirrorShape;
+    float apartAll = 0.0;
+    float glowJoined = 0.0;
+    float lightJoined = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (float(i) >= uNearCount) break;
+      vec4 n = uNearAt(i);
+      vec4 nShape = uNearShapeAt(i);
+      vec4 nLook = uNearLookAt(i);
+      vec4 nShade = uNearShadeAt(i);
+      vec4 nLine = uNearLineAt(i);
+      float d = nearBox(i, local);
+      nearest = min(nearest, d);
+      // How far this point has gone over to the neighbour: 0 to 1 across the bridge's softness.
+      float t = clamp(0.5 + (mine - d) / max(nShape.z, 1e-3), 0.0, 1.0);
+      if (i == 0) { nearT0 = t; nearD0 = d; }
+      else if (i == 1) { nearT1 = t; nearD1 = d; }
+      else if (i == 2) { nearT2 = t; nearD2 = d; }
+      else { nearT3 = t; nearD3 = d; }
+      float r = t / max(1.0 - t, 1e-4);
+      nearTotal += r;
+      sumScale += r * nShade.w;
+      sumBevel += r * nShape.w;
+      sumRefract += r * nLook.x;
+      sumShadow += r * nShade.xyz;
+      sumPlace += r * vec3((local.y - n.y) / n.w, (local.x - n.x) / n.z, local.y - n.y);
+      sumDir += r * vec2(cos(nLook.w), sin(nLook.w));
+      float a = nLine.w;
+      sumLine += r * a * nLine.rgb;
+      sumAlpha += r * a;
+      sumWidth += r * a * nLook.z;
+      sumMirror += r * uNearMirrorAt(i).xyz;
+      // The light of a press on either glass: shared like the rest while they are apart, and all of
+      // it everywhere once they are joined, so it runs on through the whole body, fading as it goes
+      // deeper into this glass from the line between them, as a reflection would.
+      float join = uNearPairAt(i).y * exp(-max(d - mine, 0.0) / max(uHalf.y * uNearFade, 0.5));
+      float apart = r * (1.0 - join);
+      apartAll += apart;
+      vec4 nGlow = uNearGlowAt(i);
+      vec4 nLight = uNearLightAt(i);
+      vec2 gd = (local - nGlow.xy) / max(nGlow.z, 1.0);
+      float glow = nGlow.w * exp(-dot(gd, gd));
+      float light = nLight.w * max(1.0 - length(local - nLight.xy) / max(nLight.z, 1e-3), 0.0);
+      glowNear += apart * glow;
+      lightNear += apart * light;
+      glowJoined += join * glow;
+      lightJoined += join * light;
+    }
+    side = mine - nearest;
+    share = clamp(0.5 - side / (4.0 * uDevicePx), 0.0, 1.0);
+    // Lengths built into the look (in design units) follow the shared design unit.
+    scale = sumScale / nearTotal;
+    bevel = sumBevel / nearTotal;
+    refract = sumRefract / nearTotal;
+    blurShift = uBlurShift + log2(max(scale, 1e-3));
+    shadowAmount = sumShadow.x / nearTotal;
+    shadowSoft = sumShadow.y / nearTotal;
+    shadowOffset = sumShadow.z / nearTotal;
+    ny = sumPlace.x / nearTotal;
+    nx = sumPlace.y / nearTotal;
+    ly = sumPlace.z / nearTotal;
+    if (dot(sumDir, sumDir) > 1e-6) lightDir = normalize(sumDir);
+    lineAlpha = sumAlpha / nearTotal;
+    if (sumAlpha > 1e-4) {
+      lineColor = sumLine / sumAlpha;
+      lineWidth = sumWidth / sumAlpha;
+    }
+    mirrorShape = sumMirror / nearTotal;
+    glowNear = glowNear / nearTotal + glowJoined;
+    lightNear = lightNear / nearTotal + lightJoined;
+    ownLight = 1.0 - apartAll / nearTotal;
+  }
 
   // Drop shadow: tight + ambient, kept near the glass, faded before the canvas edge.
   float vFade = smoothstep(-0.1, 0.9, ny) * 0.92 + 0.08;
   float outside = mix(smoothstep(-4.0 * scale, 14.0 * scale, dist), 1.0, uShadowFlush);
-  float near = 1.0 - smoothstep(-6.0 * scale, uShadowSoft, caster(local - vec2(0.0, uShadowOffset)));
-  float far = 1.0 - smoothstep(-10.0 * scale, uShadowSoft * 1.5, caster(local - vec2(0.0, uShadowOffset * 1.6)));
+  float near = 1.0 - smoothstep(-6.0 * scale, shadowSoft, caster(local - vec2(0.0, shadowOffset)));
+  float far = 1.0 - smoothstep(-10.0 * scale, shadowSoft * 1.5, caster(local - vec2(0.0, shadowOffset * 1.6)));
   float border = min(min(px.x, px.y), min(uCanvas.x - px.x, uCanvas.y - px.y));
-  float sh = clamp((near + far) * uShadow * vFade * outside, 0.0, 0.85) * smoothstep(0.0, 14.0, border);
+  float sh = clamp((near + far) * shadowAmount * vFade * outside, 0.0, 0.85) * smoothstep(0.0, 14.0, border);
   vec4 outsideCol = vec4(0.0, 0.0, 0.0, 1.0 - dim(1.0 - sh));
 
   float glowAt = 0.0;
@@ -203,9 +342,36 @@ void main() {
     }
   }
 
-  // (fwidth of an undistorted distance field: one device pixel.)
+  // fwidth(dist), which Flutter shaders lack: on an undistorted distance field, one device pixel.
+  // Melted, the field changes slower than that across a bridge, and is read one pixel over each
+  // way, as fwidth does: a thin bridge keeps a crisp edge.
   float aa = max(uDevicePx, 1e-4);
+  if (uNearCount > 0.0) {
+    aa = max(abs(shape(local + vec2(uDevicePx, 0.0)) - dist) + abs(shape(local + vec2(0.0, uDevicePx)) - dist), 1e-4);
+  }
   float mask = 1.0 - smoothstep(-aa, aa, dist);
+  // Past the line, the neighbour's own canvas draws the body: here only this glass's share of the
+  // shadow the two cast together. Along the line the two canvases cross-fade over a few px: the
+  // one beneath draws its glass a little past the line, and the one above fades in over it, so
+  // what little the two pictures differ by does not show as a line. cover: how much of the glass
+  // this canvas draws here. (Flutter paints glass in order, so "above" is painted later.)
+  float cover = 1.0;
+  if (uNearCount > 0.0) {
+    outsideCol *= share;
+    float fade = 4.0 * uCssPx;
+    for (int i = 0; i < 4; i++) {
+      if (float(i) >= uNearCount) break;
+      float nd = i == 0 ? nearD0 : (i == 1 ? nearD1 : (i == 2 ? nearD2 : nearD3));
+      float s = mine - nd;
+      if (uNearPairAt(i).x > 0.5) cover *= step(s, fade + 2.0 * uDevicePx);
+      else cover *= smoothstep(fade, -fade, s);
+    }
+    if (cover <= 0.0) {
+      vec4 o = outsideCol * (1.0 - mask);
+      fragColor = vec4(o.rgb + behind * (1.0 - o.a), 1.0);
+      return;
+    }
+  }
   if (mask <= 0.0) {
     fragColor = vec4(outsideCol.rgb + behind * (1.0 - outsideCol.a), 1.0);
     return;
@@ -300,10 +466,38 @@ void main() {
   float top = ((1.0 - smoothstep(-0.05, 0.75, ny)) * (1.0 - nx * 0.12) * uTopRefl * 0.6 + uTopBase) * lit;
   vec3 topDim = dim(1.0 - vec3(1.0, 1.0, 0.72) * top);
   glass *= topDim;
+  vec3 seenThrough = glass;
 
   // Frosted resting state: a still lens is the flat highlight colour.
   glass = mix(glass, mix(uColor, uBlobLook.rgb, own), frostCover * step(0.5, uTextured));
+  // Melted into a neighbour (COHESION), the glass turns into that one's tint or colour across the
+  // bridge. Clear glass beside tinted turns all the way by the line, for the tinted side cannot
+  // draw what lies behind: that one keeps its own look, and the clear side meets it there.
   float mirrorShare = 1.0;
+  if (uNearCount > 0.0) {
+    vec3 sumLook = glass;
+    float sumW = 1.0;
+    float sumMirrors = 1.0;
+    for (int i = 0; i < 4; i++) {
+      if (float(i) >= uNearCount) break;
+      float nt = i == 0 ? nearT0 : (i == 1 ? nearT1 : (i == 2 ? nearT2 : nearT3));
+      vec4 tint = uNearTintAt(i);
+      bool clearNear = uNearLookAt(i).y > 0.5;
+      float t = clearNear == (uTextured > 0.5) ? nt : (clearNear ? 0.0 : min(1.0, 2.0 * nt));
+      float w = t / max(1.0 - t, 1e-4);
+      vec3 look = clearNear ? mix(seenThrough, tint.rgb, tint.a) : mix(uSurface, tint.rgb, 1.0 - edge * uEdgeClear) * topDim;
+      sumLook += w * look;
+      sumW += w;
+      sumMirrors += w * uNearMirrorAt(i).w;
+    }
+    glass = sumLook / sumW;
+    // What it mirrors is shared the same way: towards tinted glass, which mirrors nothing, it fades
+    // out. Each canvas mirrors its own picture of the surroundings, so the mirror fades out across
+    // the bridge too, to nothing on the line: the middle of one body mirrors nothing anyway.
+    mirrorShare = sumMirrors / sumW;
+    mirrorShare *= (1.0 - 4.0 * nearT0 * (1.0 - nearT0)) * (1.0 - 4.0 * nearT1 * (1.0 - nearT1));
+    mirrorShare *= (1.0 - 4.0 * nearT2 * (1.0 - nearT2)) * (1.0 - 4.0 * nearT3 * (1.0 - nearT3));
+  }
 
   // Inner shading: just inside the rim, a wide band on the left, a deep ring.
   float up = clamp(-dir.y, 0.0, 1.0);
@@ -375,10 +569,13 @@ void main() {
   // Glow: light let in at one point (a press), fading smoothly with distance.
   float glassL = max(dot(glass, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
   float glowHere = glowAt * mix(uGlowBlob, 1.0, lit);
+  // Melted, the light of a press on a neighbour runs on into this side of the bridge.
+  if (uNearCount > 0.0) glowHere = glowHere * ownLight + glowNear;
   glass *= pow(glassL, 1.0 / (1.0 + glowHere)) / glassL;
 
   // Pointer light: white laid over the glass where the press landed, falling off to its radius.
   float white = uLight.w > 0.0 ? uLight.w * max(1.0 - length(local - uLight.xy) / max(uLight.z, 1e-3), 0.0) : 0.0;
+  if (uNearCount > 0.0) white = white * ownLight + lightNear;
   if (white > 0.0) glass = mix(glass, vec3(1.0), min(white, 1.0));
 
   // Caustic: warm light gathering inside the bottom edge.
@@ -392,6 +589,6 @@ void main() {
     if (along < 1.0) glass = mix(glass, vec3(1.0), uBezelShine * pow(min(1.0, toLight), 1.5) * (1.0 - pow(along, 1.5)));
   }
   glass = mix(glass, vec3(uBlobLine.w), smoothstep(-uBlobLine.x - aa, -uBlobLine.x + aa, dist) * uBlobLine.y * own);
-  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0), mask);
+  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0), mask * cover);
   fragColor = vec4(col.rgb + behind * (1.0 - col.a), 1.0);
 }

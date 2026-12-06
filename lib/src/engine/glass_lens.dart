@@ -63,6 +63,12 @@ class GlassTune {
 
 /// One frame of one glass shape (engine.ts `GlassLens`). Lengths are logical px on screen;
 /// the origin is the canvas's top-left.
+/// Numbers per neighbour in [GlassLens.write]'s `near`: nine vec4s, then a vec2 (uNear… in the shader).
+const nearStride = 9 * 4 + 2;
+
+/// Numbers per glass in [GlassLens.write]'s `late`: centre and half size, then colour and corner radius.
+const lateStride = 8;
+
 class GlassLens {
   GlassLens({
     required this.width,
@@ -132,16 +138,46 @@ class GlassLens {
   /// Writes this frame into [shader], each value where liquid_glass.frag reads it
   /// (see [UniformLayout]). [origin] is the canvas's top-left in the backdrop texture, in
   /// physical px.
-  void write(ui.FragmentShader shader, {required ui.Offset origin, required double dpr, bool flipY = false}) {
+  /// How clear the glass is: 1 for clear glass at rest, 0 for tinted glass or a lens frosted over.
+  double get clearness => refraction == null ? 0.0 : clamp01((1 - refraction!.frost) / 0.4);
+
+  /// How much the rim mirrors of the surroundings (engine.ts `mirrorOf`): only clear glass does.
+  double get mirror => strength * math.max(0.0, tune.mirror) * clearness;
+
+  /// How far the rim's edge looks (px; see MIRROR.reach).
+  double get mirrorReach => mirrorHeight == null
+      ? 0.0
+      : clamp01(mirrorHeight! * Mirror.reach, Mirror.reachMin, math.max(Mirror.reachMin, Mirror.reachMax));
+
+  /// How deep the mirrored band goes, how far the rim looks and how soft the picture is
+  /// (px; engine.ts `mirrorShapeOf`).
+  ({double deep, double reach, double soft}) get mirrorShape {
+    final reached = mirrorReach;
+    final deep = math.max(0.01, Mirror.depth) *
+        math.max(1.0, math.min(math.min(hx, hy), reached > 0 ? reached : double.infinity));
+    return (deep: deep, reach: mirror > 0 && mirrorHeight != null ? reached : 0, soft: math.max(0.0, Mirror.soft) * reached);
+  }
+
+  /// Fills [shader] for one frame. [origin]: the canvas's top-left in the backdrop (physical px);
+  /// [dpr]: physical px per canvas px. [near]: the glass this one melts into
+  /// ([GlassNeighbours.nearValues] each, [nearStride] numbers apiece, 4 at most); [late]: glass painted after this
+  /// one that its rim mirrors ([lateStride] numbers apiece, 4 at most). Both are in this glass's design
+  /// units, from its lens centre.
+  void write(
+    ui.FragmentShader shader, {
+    required ui.Offset origin,
+    required double dpr,
+    bool flipY = false,
+    List<double> near = const [],
+    List<double> late = const [],
+  }) {
     final u = Float32List(UniformLayout.floatCount);
     void set(int at, List<double> values) => u.setAll(at, values);
 
     final r = refraction;
-    final clear = r == null ? 0.0 : clamp01((1 - r.frost) / 0.4);
-    final mirror = strength * math.max(0.0, tune.mirror) * clear;
-    final reached = mirrorHeight == null
-        ? 0.0
-        : clamp01(mirrorHeight! * Mirror.reach, Mirror.reachMin, math.max(Mirror.reachMin, Mirror.reachMax));
+    final clear = clearness;
+    final mirror = this.mirror;
+    final reached = mirrorReach;
 
     set(UniformLayout.uOrigin, [origin.dx, origin.dy]);
     set(UniformLayout.uCanvas, [width * dpr, height * dpr]);
@@ -240,6 +276,28 @@ class GlassLens {
     set(UniformLayout.uFall, [math.max(0.05, Mirror.fall)]);
     set(UniformLayout.uSoft, [math.max(0.0, Mirror.soft) * reached / unit]);
     set(UniformLayout.uUnder, [math.max(0.0, Mirror.under), math.max(Mirror.under + 1e-3, Mirror.underFull)]);
+
+    final nearCount = math.min(4, near.length ~/ nearStride);
+    set(UniformLayout.uNearCount, [nearCount.toDouble()]);
+    set(UniformLayout.uNearFade, [math.max(0.01, Cohesion.lightFade)]);
+    const vec4s = [
+      UniformLayout.uNear, UniformLayout.uNearShape, UniformLayout.uNearTint, UniformLayout.uNearLine,
+      UniformLayout.uNearLook, UniformLayout.uNearShade, UniformLayout.uNearMirror, UniformLayout.uNearGlow,
+      UniformLayout.uNearLight,
+    ];
+    for (var i = 0; i < nearCount; i++) {
+      final at = i * nearStride;
+      for (var j = 0; j < vec4s.length; j++) {
+        u.setRange(vec4s[j][i], vec4s[j][i] + 4, near, at + j * 4);
+      }
+      u.setRange(UniformLayout.uNearPair[i], UniformLayout.uNearPair[i] + 2, near, at + nearStride - 2);
+    }
+    final lateCount = math.min(4, late.length ~/ lateStride);
+    set(UniformLayout.uLateCount, [lateCount.toDouble()]);
+    for (var i = 0; i < lateCount; i++) {
+      u.setRange(UniformLayout.uLate[i], UniformLayout.uLate[i] + 4, late, i * lateStride);
+      u.setRange(UniformLayout.uLateLook[i], UniformLayout.uLateLook[i] + 4, late, i * lateStride + 4);
+    }
 
     // uSize (the first two floats) is set by the engine.
     for (var i = 2; i < u.length; i++) {

@@ -1,3 +1,5 @@
+import 'spring.dart';
+
 // The look and the motion of Liquid Glass UI, as its engine sets them
 // (https://github.com/bilalgursen/liquid-glass, engine.ts and glass-layer.tsx, MIT).
 // These values are the look: change them only to match the original.
@@ -99,4 +101,42 @@ abstract final class Mirror {
   static const far = 0.4;
   static const bounce = 0.6;
   static const tint = 1.0;
+}
+
+/// Two buttons that come near each other melt into one body, as two drops of liquid do
+/// (engine.ts `COHESION`). Within reach the sides that face each other lean out, nearer still a
+/// bridge forms, and it thins and lets go as they part. Only buttons melt; a card, a menu or a lens
+/// never does, and a button never melts into glass it sits inside.
+abstract final class Cohesion {
+  static const on = true;
+
+  /// How soft the bridge is: `reach ×` the shorter glass's height, between [reachMin] and
+  /// [reachMax] px. Two glasses begin to melt once the gap between them is under this, and join
+  /// into one once it is under half of it.
+  static const reach = 1.2;
+  static const reachMin = 2.0;
+  static const reachMax = 6.0;
+
+  /// How much of the light of a press on one runs on into a glass it has melted into.
+  static const light = 0.07;
+
+  /// That light is down to a third this far from where the two meet (× that glass's half height).
+  static const lightFade = 1.0;
+
+  /// The bridge's softness between glass of this height (px) and glass as tall or taller; 0 while off.
+  static double softness(double height) => !on
+      ? 0
+      : (height * reach).clamp(reachMin, reachMax < reachMin ? reachMin : reachMax).toDouble();
+
+  /// The bridge between two glasses `gap` px apart, the shorter `height` px tall: how soft it is
+  /// (px) and how joined the two are for the light of a press (0–[light]). Null: they do not melt.
+  /// It eases in as they near each other, none at the softness apart and all of it at half that;
+  /// they are joined from the moment it forms, fully once it has some body.
+  static ({double k, double join})? bridge(double gap, double height) {
+    final soft = softness(height);
+    if (soft <= 0 || gap >= soft) return null;
+    final k = soft * (1 - smooth(0.5, 1, gap / soft));
+    if (k <= 0.05) return null;
+    return (k: k, join: (1 - smooth(soft / 4, soft / 2, gap)) * clamp01(light));
+  }
 }

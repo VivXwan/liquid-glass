@@ -31,7 +31,19 @@ UNIFORMS = [
     ("uGlow", 4), ("uGlowHalo", 2), ("uGlowBlob", 1), ("uLight", 4),
     ("uBlobMat", 4), ("uBlobLine", 4), ("uBlobLook", 4),
     ("uReach", 1), ("uMirror", 4), ("uSeen", 4), ("uBounce", 2), ("uFall", 1), ("uSoft", 1), ("uUnder", 2),
+    ("uNearCount", 1), ("uNearFade", 1), ("uLateCount", 1),
 ]
+
+# Uniform arrays, which Flutter shaders cannot declare: each is COUNT numbered values (uNear0 ...),
+# read in the shader through an accessor (uNearAt(i)). The glass this one melts into (COHESION, as
+# the original's uNear[4] ...), and glass painted after this one that its rim mirrors (uLate).
+COUNT = 4
+INDEXED = [
+    ("uNear", 4), ("uNearShape", 4), ("uNearTint", 4), ("uNearLine", 4), ("uNearLook", 4),
+    ("uNearShade", 4), ("uNearMirror", 4), ("uNearGlow", 4), ("uNearLight", 4), ("uNearPair", 2),
+    ("uLate", 4), ("uLateLook", 4),
+]
+UNIFORMS += [(f"{name}{i}", size) for name, size in INDEXED for i in range(COUNT)]
 SWIZZLE = "xyzw"
 
 def place():
@@ -80,6 +92,12 @@ for name, size in UNIFORMS:
     m, col = divmod(ci, 4)
     glsl.append(f"#define {name} {names[m]}[{col}]{'.' + SWIZZLE[start:start + sz] if sz < 4 else ''}")
     dart.append(f"  static const {name} = {2 + ci * 4 + start};")
+for name, size in INDEXED:
+    offsets = ", ".join(f"{2 + slots[f'{name}{i}'][0] * 4 + slots[f'{name}{i}'][1]}" for i in range(COUNT))
+    dart.append(f"  static const {name} = [{offsets}];")
+    kind = "float" if size == 1 else f"vec{size}"
+    body = " ".join(f"if (i == {i}) return {name}{i};" for i in range(COUNT - 1))
+    glsl.append(f"{kind} {name}At(int i) {{ {body} return {name}{COUNT - 1}; }}")
 dart.append("}")
 (ROOT / "shaders/uniforms.glsl").write_text("\n".join(glsl) + "\n")
 (ROOT / "lib/src/engine/uniform_layout.g.dart").write_text("\n".join(dart) + "\n")

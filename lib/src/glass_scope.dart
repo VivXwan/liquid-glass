@@ -1,12 +1,15 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 
+import 'glass_group.dart';
+
 /// Shared state for the glass below it: where the pointer is (the rim light leans towards it)
 /// and the colour of the surface the glass sits on.
 ///
 /// The original reads the surface colour from the page under each glass; Flutter cannot, so a
 /// [GlassScope] says it. Put one at the top of the app, and another inside any panel of a
-/// different colour.
+/// different colour. The top scope is also a [GlassGroup]: the glass in it melts into its
+/// neighbours and mirrors them.
 class GlassScope extends StatefulWidget {
   const GlassScope({super.key, this.surface, required this.child});
 
@@ -68,7 +71,7 @@ class _GlassScopeState extends State<GlassScope> {
         child: Listener(
           behavior: HitTestBehavior.translucent,
           onPointerMove: (e) => _pointer.value = e.kind == PointerDeviceKind.touch ? null : e.position,
-          child: widget.child,
+          child: GlassGroup(child: widget.child),
         ),
       ),
     );

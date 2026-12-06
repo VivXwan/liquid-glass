@@ -41,7 +41,7 @@ class CompareScene extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 40,
                 children: [
-                  _row([
+                  _row(first: true, [
                     GlassButton(
                       size: lg,
                       foregroundColor: ink,
@@ -140,10 +140,13 @@ class CompareScene extends StatelessWidget {
     );
   }
 
-  Widget _row(List<Widget> children) => Row(
+  /// The first row's gap: ROW_GAP=3 brings its buttons within melting reach (COHESION).
+  static final _firstGap = double.parse(const String.fromEnvironment('ROW_GAP', defaultValue: '10'));
+
+  Widget _row(List<Widget> children, {bool first = false}) => Row(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.center,
-    spacing: 10,
+    spacing: first ? _firstGap : 10,
     children: children,
   );
 }

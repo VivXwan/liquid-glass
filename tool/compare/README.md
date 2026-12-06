@@ -5,3 +5,10 @@
    (a 2× crop of the Button props demo; `press-index` holds a press on that glass host).
 3. Flutter: `./shoot.sh OUT_DIR flutter SCENE=compare [PRESS=Clear]` (the same demo at 2×, `example/lib/compare.dart`).
 4. `python3 sbs.py web.png OUT_DIR/flutter.png sbs.png`
+
+Options for `crop.mjs` (environment variables):
+- `EVAL='js'`: run a script on the page first, e.g. narrow the Button demo's first row to 3 px:
+  `EVAL="(() => { const b=[...document.querySelectorAll('[data-glass-host]')].filter(b => b.textContent.trim()==='Clear'); const r=b.map(x=>x.getBoundingClientRect().top+scrollY); b[r.findIndex(t=>Math.abs(t-1960)<200)].parentElement.style.gap='3px' })()"`
+  (the example's compare scene takes the same as `--dart-define=ROW_GAP=3`).
+- `SETTLE=1`: resize the viewport by a pixel and back, then wait 3 s, so every glass has
+  re-read its surroundings once all of it has drawn.

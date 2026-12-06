@@ -43,10 +43,17 @@ Each step names its source in the original (`src/components/liquid-glass/`).
    light or dark with the glass, and `GlassSwap`, which brings a new label in letter by letter out of a blur.
    *Done; droplets moved to step 3, with the blobs. All of `GlassOptics` is in; keyboard press, async
    pending and semantics are tested. The icon is now the original's size (lg: 18 px, was 17).*
-2. **Groups and neighbours** (`engine.ts` COHESION, MIRROR). Add a `GlassGroup` that knows every glass in it,
+2. ✅ **Groups and neighbours** (`engine.ts` COHESION, MIRROR). Add a `GlassGroup` that knows every glass in it,
    where it is and what colour it is. It does two things:
    - rims mirror glass painted after them (closes the Clear/Save difference);
    - glass within reach melts into its neighbours (`uNear*` back as numbered `mat4` slots, 4 at most).
+   *Done. The top `GlassScope` is a group; `GlassGroup` makes another. Paint order comes from the
+   order the glass is added to the scene. Glass painted after this one is passed to its rim as
+   its body and colour. Checked against the site with the first row 1, 3, 4 and 6 px apart:
+   bridges start between 3 and 4 px, are crisp, and match closely at 1 px. At exactly 3 px the
+   site's bridge waist is a little thicker (its labels lay out a fraction wider). Melted glass
+   antialiases with a real fwidth. Scrolling 16 glass, 8 of them melted pairs: 29–35 µs each
+   on the CPU, raster 2.9 ms a frame (2.1 ms for 8 single glass).*
 3. **Droplets and blobs** (`uDrops`, `uBlob`, BUD, GOOEY). Up to 4 droplets that bud off a body, and a
    second rounded box joined by a neck that stretches and snaps. Many later components need these.
 4. **Pull** (PULL). A held button follows the pointer through a rubber band, stretches along the pull and
@@ -123,6 +130,9 @@ Each step names its source in the original (`src/components/liquid-glass/`).
 ### Part G: performance, then release
 
 34. **Performance pass.** Fewer backdrop reads in the rim reflection (72 per rim pixel today),
+    read from one small blurred picture as the original does (its picture is half resolution
+    and read from mip levels): that also fixes the rim mirroring a neighbour about 1.4× as
+    strongly as the site (Clear next to Save, measured in step 2),
     `BackdropGroup` sharing, a lower-quality mode for slow devices and low-power mode. Profile on a
     mid-range Android phone and an older iPhone.
 35. **The example app.** One screen per component that rebuilds its docs demo, plus a full screen built

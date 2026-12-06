@@ -4,7 +4,9 @@ import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 /// Glass that moves without repainting: a ListView gives every item its own repaint boundary,
 /// so scrolling moves each item's cached layer and does not paint it again.
 /// For measuring: the same list with plain boxes instead of glass (--dart-define=NO_GLASS=true).
+/// PAIRS=true: two buttons 3 px apart in every row, melted into one body (COHESION).
 const _noGlass = bool.fromEnvironment('NO_GLASS');
+const _pairs = bool.fromEnvironment('PAIRS');
 
 class ScrollScene extends StatelessWidget {
   const ScrollScene({super.key, required this.controller});
@@ -68,6 +70,22 @@ class _Item extends StatelessWidget {
               borderRadius: BorderRadius.circular(32),
             ),
             child: Text('Glass $index'),
+          )
+        else if (_pairs)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 3,
+            children: [
+              GlassButton(size: GlassButtonSize.xl, tint: 0, width: 160, onPressed: () {}, child: Text('Glass $index')),
+              GlassButton(
+                size: GlassButtonSize.xl,
+                material: GlassMaterial.tinted,
+                color: color.withValues(alpha: 0.9),
+                width: 120,
+                onPressed: () {},
+                child: const Text('Go'),
+              ),
+            ],
           )
         else
           GlassButton(

@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'engine/constants.dart';
 import 'engine/glass_lens.dart';
+import 'engine/glass_neighbours.dart';
 import 'engine/glass_program.dart';
 import 'engine/render_glass.dart';
 import 'engine/spring.dart';
@@ -567,7 +568,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
           top: -padTop,
           width: w + 2 * padX,
           height: h + padTop + padBottom,
-          child: GlassCanvas(program: program, lens: lens),
+          child: GlassCanvas(program: program, lens: lens, cohesive: widget.swell),
         ),
       ],
     );
@@ -595,7 +596,7 @@ class _SizeReporter extends SingleChildRenderObjectWidget {
   void updateRenderObject(BuildContext context, _RenderSizeReporter renderObject) => renderObject.onSize = onSize;
 }
 
-class _RenderSizeReporter extends RenderProxyBox {
+class _RenderSizeReporter extends RenderProxyBox with GlassHostBox {
   _RenderSizeReporter(this.onSize);
   ValueChanged<Size> onSize;
 
