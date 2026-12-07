@@ -23,6 +23,7 @@ export 'src/glass_popover.dart';
 export 'src/glass_popup.dart';
 export 'src/glass_refresh.dart';
 export 'src/glass_scope.dart';
+export 'src/glass_sheet.dart';
 export 'src/glass_shape.dart';
 export 'src/glass_search.dart';
 export 'src/glass_select.dart';

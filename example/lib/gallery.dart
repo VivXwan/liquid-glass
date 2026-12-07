@@ -20,6 +20,7 @@ import 'popups.dart';
 import 'ripple.dart';
 import 'refresh.dart';
 import 'screen.dart';
+import 'sheet.dart';
 import 'sweep.dart';
 import 'toast.dart';
 import 'tuner.dart';
@@ -787,6 +788,7 @@ class _Scenes extends StatelessWidget {
     ('Navigation and tab bars', 'bars', () => const BarsScene()),
     ('Glass across routes', 'hero', () => const HeroScene()),
     ('Pull to refresh', 'refresh', () => const RefreshScene()),
+    ('Sheet', 'sheet', () => const SheetScene()),
     ('Tuner', 'tuner', () => const TunerScene()),
   ];
 

@@ -634,6 +634,15 @@ motion; tests; a gallery entry and a demo screen; one commit.
     dragged between them by its grabber or its content's scroll, flung down to close; floating
     clear of the edges below the top detent, flush at it (iOS 26). Given the control it opens
     from, it morphs out of it (the popup's morph) and back into it.
+    ✅ *Done: `showGlassSheet(context:, builder: (context, scroll) => …, detents: [0.5, 1],
+    initialDetent:, from:, dim: 0.2, showGrabber:)`, on Flutter's `DraggableScrollableSheet` (its
+    snap and its hand-over between the sheet and the content's scroll), in the dialog pane's glass.
+    The grabber's strip drags it too (to the nearest detent, or the next for a fling; closed below
+    the smallest). Below the top detent it floats 8 px clear (the bottom inset at least the safe
+    area), rounded 38 all round; towards the top one it meets the edges. From a control, the
+    glass flies on `GlassMorphTween` and the content, clipped to the flying glass, comes in over
+    its second half; with nothing to grow from it rises from the bottom; under reduced motion it
+    fades. Demos: "Sheet" (SCENE=sheet).*
 40. **A tab bar that shrinks on scroll.** `GlassNavigationBar(minimized:)`, and
     `GlassScrollMinimize` that says when: scrolling on folds the bar into the chosen item's pill,
     scrolling back (or a tap on it) opens it again.
