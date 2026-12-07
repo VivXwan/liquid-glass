@@ -8,8 +8,9 @@ abstract final class GlassProgram {
   static Future<ui.FragmentProgram?>? _loading;
   static Object? error;
 
-  /// Whether glass can be drawn here at all: backdrop shaders need Impeller.
-  static bool get supported => ui.ImageFilter.isShaderFilterSupported;
+  /// Whether glass can be drawn here at all: backdrop shaders need Impeller. (Built with
+  /// --dart-define=GLASS_NO_SHADER=true, never: to see the look where it cannot be.)
+  static bool get supported => !const bool.fromEnvironment('GLASS_NO_SHADER') && ui.ImageFilter.isShaderFilterSupported;
 
   /// The loaded program, or null until [load] completes (or when it cannot load).
   static ui.FragmentProgram? get program => _program;

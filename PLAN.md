@@ -703,6 +703,13 @@ motion; tests; a gallery entry and a demo screen; one commit.
     GPU-bound (step 34), so it will mostly stay at full there; it is for phones where it is.*
 45. **A truer look without the shader.** Where glass cannot be drawn (the web, Skia): a blurred,
     tinted body with a lit rim and a sheen, nearer the glass than the plain fill.
+    ✅ *Done: `PlainGlass` (internal), used where the shader cannot draw by clear and tinted
+    `GlassLayer`s, `GlassCard` and `GlassShape`: the page blurred (sigma 12; the card's own blur)
+    and 1.5 × as vivid, the tint over it (white 50% on a light page, 14% on a dark one; tinted
+    glass its colour), a sheen of white falling over its top 45% (32%, or 10% when dark), and a
+    rim stroke lit at the top left and in shade at the bottom right, in the glass's outline
+    (squircle too). Glass drawn plainly by choice (reduced transparency, high contrast) keeps
+    the flat fills. Captures: GLASS_NO_SHADER=true draws every glass this way.*
 46. **A glass app bar.** `GlassSliverAppBar`: a large title over the page that folds into a small
     one as it scrolls; round glass buttons for back and actions; the bar's glass comes in as the
     content passes under it.

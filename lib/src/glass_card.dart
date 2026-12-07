@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'engine/outer_shadow.dart';
 import 'glass_layer.dart';
 import 'engine/corners.dart';
+import 'engine/plain_glass.dart';
 import 'glass_optics.dart';
 import 'glass_theme.dart';
 import 'glass_scope.dart';
@@ -165,6 +166,16 @@ class _Fallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!GlassScope.plainOf(context)) {
+      // Where the shader cannot run: lit at the rim, with a sheen.
+      return PlainGlass(
+        radius: radius,
+        smoothing: smoothing,
+        dark: dark,
+        blur: blur,
+        color: (dark ? GlassCard.darkColor : Colors.white).withValues(alpha: cover),
+      );
+    }
     const s = 1.5, r = 0.2126 * (1 - s), g = 0.7152 * (1 - s), b = 0.0722 * (1 - s);
     final saturate = const ui.ColorFilter.matrix([
       r + s, g, b, 0, 0, //

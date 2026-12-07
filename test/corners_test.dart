@@ -43,6 +43,9 @@ void main() {
     await tester.pumpWidget(app(const GlassOptics(cornerSmoothing: 1)));
     await tester.pump(const Duration(milliseconds: 400)); // the theme's change-over
     expect(find.byType(ClipRSuperellipse), findsNWidgets(2));
+    // Drawn plainly by choice, the flat fills take the outline too.
+    await tester.pumpWidget(GlassScope(reduceTransparency: true, child: app(const GlassOptics(cornerSmoothing: 1))));
+    await tester.pump(const Duration(milliseconds: 400));
     final fills = tester.widgetList<DecoratedBox>(find.byType(DecoratedBox)).map((d) => d.decoration).whereType<ShapeDecoration>();
     expect(fills.where((d) => d.shape is RoundedSuperellipseBorder), isNotEmpty);
   });

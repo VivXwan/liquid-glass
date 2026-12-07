@@ -17,6 +17,7 @@ import 'engine/pull.dart';
 import 'engine/render_glass.dart';
 import 'engine/spring.dart';
 import 'engine/corners.dart';
+import 'engine/plain_glass.dart';
 import 'glass_optics.dart';
 import 'glass_scope.dart';
 import 'glass_theme.dart';
@@ -1113,12 +1114,25 @@ class _Fallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = radius ?? BorderRadius.circular(999);
+    // Drawn plainly by choice (reduced transparency, high contrast): flat fills. Where the
+    // shader cannot run: a truer look, blurred, lit at the rim and with a sheen.
+    final rich = !GlassScope.plainOf(context);
+    if (material == GlassMaterial.tinted && rich) {
+      final fill = color ?? const Color(0xFF155DFC);
+      return PlainGlass(radius: r, smoothing: smoothing, color: fill, dark: ThemeData.estimateBrightnessForColor(fill) == Brightness.dark, blur: fill.a < 1 ? 8 : 0);
+    }
     if (material == GlassMaterial.tinted) {
       return DecoratedBox(
         decoration: glassFill(color: color ?? const Color(0xFF155DFC), radius: r, line: border != null && border!.a > 0 ? border : null, smoothing: smoothing),
       );
     }
     final dark = ThemeData.estimateBrightnessForColor(GlassScope.surfaceOf(context)) == Brightness.dark;
+    if (rich) {
+      return CustomPaint(
+        painter: OuterShadow(r, Directionality.maybeOf(context) ?? TextDirection.ltr, _shadowSm),
+        child: PlainGlass(radius: r, smoothing: smoothing, dark: dark, color: dark ? const Color(0x24FFFFFF) : const Color(0x80FFFFFF)),
+      );
+    }
     return CustomPaint(
       painter: OuterShadow(r, Directionality.maybeOf(context) ?? TextDirection.ltr, _shadowSm),
       child: clipGlass(

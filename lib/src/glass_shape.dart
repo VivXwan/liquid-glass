@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'engine/constants.dart';
 import 'engine/corners.dart';
+import 'engine/plain_glass.dart';
 import 'engine/glass_lens.dart';
 import 'engine/glass_program.dart';
 import 'engine/render_glass.dart';
@@ -177,10 +178,19 @@ class _Plain extends StatelessWidget {
           smoothing: smoothing,
         );
     final b = blob;
+    final rich = !GlassScope.plainOf(context);
+    Widget part(Rect r, double? radius) => rich
+        ? PlainGlass(
+            radius: BorderRadius.circular(math.min(radius ?? r.shortestSide / 2, r.shortestSide / 2)),
+            smoothing: smoothing,
+            dark: dark,
+            color: dark ? const Color(0x24FFFFFF) : const Color(0x80FFFFFF),
+          )
+        : DecoratedBox(decoration: look(r, radius));
     return Stack(
       children: [
-        if (b != null) Positioned.fromRect(rect: b.rect, child: DecoratedBox(decoration: look(b.rect, b.radius))),
-        Positioned.fromRect(rect: body, child: DecoratedBox(decoration: look(body, radius))),
+        if (b != null) Positioned.fromRect(rect: b.rect, child: part(b.rect, b.radius)),
+        Positioned.fromRect(rect: body, child: part(body, radius)),
       ],
     );
   }
