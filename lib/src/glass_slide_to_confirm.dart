@@ -174,6 +174,15 @@ const _check = [4.5, 12.75, 10.5, 18.75, 19.5, 5.25];
 
 enum _Input { none, drag, hold, keys }
 
+/// Sent up the tree by a [GlassSlideToConfirm] as its thumb moves and as it is taken and let go:
+/// how far along the track the thumb is (0 to 1; the slider's value) and whether a finger or a
+/// key holds it. [GlassSweepPull] leans the page in with it.
+class GlassSlideNotification extends Notification {
+  const GlassSlideNotification({required this.along, required this.held});
+  final double along;
+  final bool held;
+}
+
 class _GlassSlideToConfirmState extends State<GlassSlideToConfirm> with TickerProviderStateMixin {
   var _state = GlassSlideState.idle;
   bool _failed = false;
@@ -356,7 +365,21 @@ class _GlassSlideToConfirmState extends State<GlassSlideToConfirm> with TickerPr
     moving |= _pointerMix != pointerTarget;
     _syncShimmer();
     _frame.value++;
+    _tell();
     if (!moving) _ticker.stop();
+  }
+
+  double _toldAlong = 0;
+  bool _toldHeld = false;
+
+  /// Tells the tree where the thumb is, when that has changed ([GlassSlideNotification]).
+  void _tell() {
+    final along = clamp01(_x.x / _travel);
+    final held = _input != _Input.none;
+    if (along == _toldAlong && held == _toldHeld) return;
+    _toldAlong = along;
+    _toldHeld = held;
+    GlassSlideNotification(along: along, held: held).dispatch(context);
   }
 
   /// One step of every spring (glass-slide-to-confirm.tsx `tick`).

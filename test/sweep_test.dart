@@ -158,4 +158,96 @@ void main() {
     await _run(tester, 4200);
     expect(GlassSweep.debugTurnOf(page), isNull);
   });
+
+  group('a slide pulled before its sweep', () {
+    setUp(() {
+      GlassPageRipple.debugAssumeShader = true;
+      GlassLayer.debugAssumeDrawn = true;
+    });
+    tearDown(() {
+      GlassPageRipple.debugAssumeShader = false;
+      GlassLayer.debugAssumeDrawn = false;
+    });
+
+    Offset thumb(WidgetTester tester) => tester.getCenter(find.descendant(of: find.byType(GlassSlideToConfirm), matching: find.byType(IgnorePointer)).last);
+
+    testWidgets('the page leans in with the thumb, lets go with it, and the sweep goes on from where it was', (tester) async {
+      var turned = 0;
+      late BuildContext page;
+      final pull = GlobalKey();
+      await tester.pumpWidget(_app(Builder(builder: (context) {
+        page = context;
+        return ColoredBox(
+          color: const Color(0xFFECECEE),
+          child: Center(
+            child: GlassSweepPull(
+              key: pull,
+              from: GlassSweepFrom.center,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(32, 12, 32, 64),
+                child: SizedBox(
+                  width: 320,
+                  child: GlassSlideToConfirm(
+                    label: 'Slide to open',
+                    onConfirm: () {
+                      GlassSweep.turn(page, control: pull.currentContext, from: GlassSweepFrom.center, work: Future<void>.delayed(const Duration(milliseconds: 600)), change: () => turned++);
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      })));
+      expect(GlassSweep.debugPullOf(page), isNull);
+
+      // Half-way along: the page has leaned 0.2 × ½³ in, its ring as soft as ½³.
+      final from = thumb(tester);
+      final g = await tester.startGesture(from);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(GlassSweep.debugPullOf(page), isNull, reason: 'the press alone takes no picture');
+      for (var i = 0; i < 10; i++) {
+        await g.moveBy(const Offset(13.2, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await _run(tester, 400);
+      var p = GlassSweep.debugPullOf(page)!;
+      expect(p.gather, closeTo(0.2 * 0.125, 0.01));
+      expect(p.haze, closeTo(0.125, 0.05));
+      // Let go early: back with the thumb, and the page is the page again.
+      await g.up();
+      await _run(tester, 1200);
+      expect(GlassSweep.debugPullOf(page), isNull);
+
+      // Pulled all the way: the turn takes the lean from there, not from flat.
+      // (At the end of the track it confirms, held or not, and its turn takes the lean.)
+      final g2 = await tester.startGesture(from);
+      var deepest = 0.0;
+      for (var i = 0; i < 30 && GlassSweep.debugTurnOf(page) == null; i++) {
+        await g2.moveBy(const Offset(12, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+        deepest = GlassSweep.debugPullOf(page)?.gather ?? deepest;
+      }
+      expect(deepest, greaterThan(0.12));
+      final t = GlassSweep.debugTurnOf(page)!;
+      expect(t.phase, 'waiting');
+      expect(t.gather, greaterThan(deepest - 0.01));
+      await g2.up();
+      expect(GlassSweep.debugPullOf(page), isNull, reason: 'the turn has taken it');
+      // While the wave crosses, the lean is cut to the old page ahead of it.
+      for (var i = 0; i < 200 && GlassSweep.debugTurnOf(page)!.phase != 'run'; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(GlassSweep.debugTurnOf(page)!.phase, 'run');
+      expect(GlassSweep.debugTurnOf(page)!.old, isTrue);
+      await _run(tester, 200);
+      expect(GlassSweep.debugLeanCutOf(page), isTrue);
+      await _run(tester, 4200);
+      expect(GlassSweep.debugTurnOf(page), isNull);
+      expect(turned, 1);
+      // The slide still stands at its end: no lean comes back until it is taken again.
+      await _run(tester, 300);
+      expect(GlassSweep.debugPullOf(page), isNull);
+    });
+  });
 }

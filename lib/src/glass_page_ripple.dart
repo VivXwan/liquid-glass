@@ -104,11 +104,22 @@ class GlassPageLean {
     _run.host?._changed();
   }
 
+  /// Keeps the field to [path] (the host's px), or lets it reach as far as it does (null): a
+  /// sweep cuts the lean to what is still ahead of its wave, the old page, as it cuts the page.
+  void cut(Path? path) {
+    if (identical(path, _run.cut)) return;
+    _run.cut = path;
+    _run.host?._changed();
+  }
+
   /// The field is taken away at once.
   void end() => _run.host?._end(_run);
 
   /// Whether the field is still on the page.
   bool get active => _run.host?._running == _run;
+
+  /// Whether the field is kept to a path ([cut]).
+  bool get isCut => _run.cut != null;
 }
 
 class _Run {
@@ -127,6 +138,9 @@ class _Run {
   Duration? began;
   double top = 1;
   double gather = 0, haze = 0, front = 0, ring = 0;
+
+  /// What the field is kept to ([GlassPageLean.cut]); null: all of it.
+  Path? cut;
 
   double get reach => span * GlassGather.reach;
   double get scale => (span / 600).clamp(0.25, 1.0);
@@ -300,6 +314,7 @@ class _GlassPageRippleState extends State<GlassPageRipple> with SingleTickerProv
               haze: run?.haze ?? 0,
               front: run?.front ?? 0,
               ring: run?.ring ?? 0,
+              cut: run?.cut,
               dpr: MediaQuery.devicePixelRatioOf(context),
               // A new size: the field is of the page where it was. It is let go.
               onResize: () {
@@ -336,8 +351,9 @@ double _shownWithin(double a, double b, double l, double reach) {
 }
 
 class _Field extends LeafRenderObjectWidget {
-  const _Field({super.key, required this.program, required this.run, required this.gather, required this.haze, required this.front, required this.ring, required this.dpr, required this.onResize});
+  const _Field({super.key, required this.program, required this.run, required this.gather, required this.haze, required this.front, required this.ring, required this.cut, required this.dpr, required this.onResize});
   final ui.FragmentProgram? program;
+  final Path? cut;
   final VoidCallback onResize;
   final _Run? run;
   final double gather, haze, front, ring, dpr;
@@ -355,7 +371,9 @@ class _RenderField extends RenderBox {
   _Run? _run;
   double _gather = 0, _haze = 0, _front = 0, _ring = 0, _dpr = 1;
   final _clip = LayerHandle<ClipRectLayer>();
+  final _cutLayer = LayerHandle<ClipPathLayer>();
   final _layer = LayerHandle<_FieldLayer>();
+  Path? _cut;
 
   void set(_Field w) {
     if (!identical(w.program, _program)) {
@@ -368,6 +386,7 @@ class _RenderField extends RenderBox {
     _haze = w.haze;
     _front = w.front;
     _ring = w.ring;
+    _cut = w.cut;
     _dpr = w.dpr;
     _onResize = w.onResize;
     markNeedsPaint();
@@ -419,9 +438,19 @@ class _RenderField extends RenderBox {
       _clip.layer = null;
       return;
     }
-    _clip.layer = context.pushClipRect(true, offset, part, (context, offset) {
+    void field(PaintingContext context, Offset offset) {
       final layer = _layer.layer ??= _FieldLayer(this);
       context.pushLayer(layer, (_, _) {}, offset);
+    }
+
+    _clip.layer = context.pushClipRect(true, offset, part, (context, offset) {
+      final cut = _cut;
+      if (cut == null) {
+        _cutLayer.layer = null;
+        field(context, offset);
+      } else {
+        _cutLayer.layer = context.pushClipPath(true, offset, Offset.zero & size, cut, field, oldLayer: _cutLayer.layer);
+      }
     }, oldLayer: _clip.layer);
   }
 
@@ -462,6 +491,7 @@ class _RenderField extends RenderBox {
   @override
   void dispose() {
     _clip.layer = null;
+    _cutLayer.layer = null;
     _layer.layer = null;
     _shader?.dispose();
     super.dispose();

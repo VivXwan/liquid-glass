@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'glass_page_ripple.dart';
+import 'glass_slide_to_confirm.dart';
 import 'glass_wave.dart';
 
 /// Where a sweep's wave comes from: a side of the screen, or [center], a ring that opens from the
@@ -20,10 +21,27 @@ enum GlassSweepFrom { top, bottom, left, right, center }
 /// [gather] ms (the least the work is given); once it is done it waits [beat] ms and is struck
 /// further in, to [strike], in a share of [snap]; then the wave leaves at once and the page lets go
 /// of its lean over [letGo]. [wave] changes the wave's own numbers ([GlassWaveStyle]) for the turn.
+///
+/// While a slide is pulled ([GlassSweepPull]): [drag] is how far in the page has leaned by the end
+/// of the track (0: it waits for the slide to end), [dragCurve] how the lean follows the thumb (1:
+/// with it, higher: late, lower: early) and [dragHaze] how soft the ring around the point is by then.
 @immutable
 class GlassSweepTune {
-  const GlassSweepTune({this.gather = 1500, this.hold = 1.35, this.strike = 1.8, this.snap = 700, this.beat = 0, this.letGo = 240, this.freeze = 200, this.wave});
+  const GlassSweepTune({
+    this.gather = 1500,
+    this.hold = 1.35,
+    this.strike = 1.8,
+    this.snap = 700,
+    this.beat = 0,
+    this.letGo = 240,
+    this.freeze = 200,
+    this.drag = 0.2,
+    this.dragCurve = 3,
+    this.dragHaze = 1,
+    this.wave,
+  });
   final double gather, hold, strike, snap, beat, letGo;
+  final double drag, dragCurve, dragHaze;
 
   /// How long the next page may take to be there (ms) before the wave runs over it alone.
   final double freeze;
@@ -93,10 +111,17 @@ class GlassSweep extends StatefulWidget {
     GlassSweepTune? tune,
   }) {
     final host = context.findAncestorStateOfType<_GlassSweepState>();
-    if (host == null || !host._can) return false;
+    if (host == null || !host._can) {
+      // A slide's lean is let go: nothing carries it on.
+      host?._dropPull();
+      return false;
+    }
     final side = from ?? host.widget.from;
     final place = control != null ? placeOf(control, side) : host._placeAt(at, side);
-    if (place == null) return false;
+    if (place == null) {
+      host._dropPull();
+      return false;
+    }
     return host._start(
       place: place,
       colors: useColors ? colors : (colors ?? host.widget.colors),
@@ -143,6 +168,17 @@ class GlassSweep extends StatefulWidget {
     if (t == null) return null;
     return (phase: t.phase.name, gather: t.gather, progress: t.progress, old: t.old != null, two: t.two);
   }
+
+  /// Tests: the lean a slide has the page in under [context] ([GlassSweepPull]), or null.
+  @visibleForTesting
+  static ({double gather, double haze})? debugPullOf(BuildContext context) {
+    final p = context.findAncestorStateOfType<_GlassSweepState>()?._pulled;
+    return p == null ? null : (gather: p.gather, haze: p.haze);
+  }
+
+  /// Tests: whether the turn's lean is cut to what is ahead of its wave.
+  @visibleForTesting
+  static bool debugLeanCutOf(BuildContext context) => context.findAncestorStateOfType<_GlassSweepState>()?._turn?.lean?.isCut ?? false;
 
   @override
   State<GlassSweep> createState() => _GlassSweepState();
@@ -260,6 +296,9 @@ class _Turn {
   var phase = _Phase.waiting;
   double began = 0, readyAt = 0, snapFrom = 0, runAt = 0, breakFrom = 1;
   double gather = 0, haze = 0, progress = 0, keptA = 1;
+
+  /// Where a slide's pull left the page ([GlassSweepPull]): the turn goes on from there.
+  double leanFrom = 0, hazeFrom = 0;
   bool ready = false;
   GlassPageLean? lean;
 
@@ -289,6 +328,14 @@ class _GlassSweepState extends State<GlassSweep> with SingleTickerProviderStateM
   _Turn? _turn;
   double _now = 0;
 
+  /// The lean a slide has the page in before its sweep ([GlassSweepPull]); the next turn takes it.
+  _Pulled? _pulled;
+
+  void _dropPull() {
+    _pulled?.lean.end();
+    _pulled = null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -300,6 +347,7 @@ class _GlassSweepState extends State<GlassSweep> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    _dropPull();
     _finish(quietly: true);
     _ticker.dispose();
     _frame.dispose();
@@ -389,8 +437,15 @@ class _GlassSweepState extends State<GlassSweep> with SingleTickerProviderStateM
     _turn = t;
     _now = 0;
     t.began = 0;
+    final held = _pulled;
+    _pulled = null;
     final inner = _inner.currentContext;
-    if (inner != null && GlassPageRipple.canGather(inner)) {
+    if (held != null) {
+      // A slide has the page leaning in already: the turn takes its lean from there.
+      t.lean = held.lean;
+      t.leanFrom = t.gather = held.gather;
+      t.hazeFrom = t.haze = held.haze;
+    } else if (inner != null && GlassPageRipple.canGather(inner)) {
       t.lean = GlassPageRipple.leanOf(inner, place.at, span: place.span, keep: place.keep?.inflate(_ink), keepRadius: place.keepRadius + _ink);
     }
     // (The page is given the time it takes to lean in, however soon the work is done.)
@@ -423,15 +478,17 @@ class _GlassSweepState extends State<GlassSweep> with SingleTickerProviderStateM
     if (t.phase == _Phase.waiting || t.phase == _Phase.snap) {
       // (Over the beat as well: the page must not stand still while the blow waits.)
       final pull = ((_now - t.began) / (tune.gather + tune.beat)).clamp(0.0, 1.0);
-      gather = math.max(0.0, tune.hold) * _ease(pull) * pull;
-      haze = 0;
+      // The page goes on leaning in after a slide has ended, from where the slide left it on to
+      // `hold`, faster as it goes; a slide that took it further keeps it there.
+      gather = t.leanFrom + math.max(0.0, tune.hold - t.leanFrom) * _ease(pull) * pull;
+      haze = t.hazeFrom;
       if (t.phase == _Phase.snap) {
         // The blow: the rest of the way in to `strike`, in a share of `snap`.
         final top = math.max(tune.strike, t.snapFrom);
         final length = top > 0 ? tune.snap * (1 - t.snapFrom / top) : 0.0;
         final blow = length > 0 ? ((_now - t.readyAt) / length).clamp(0.0, 1.0) : 1.0;
         gather = t.snapFrom + (top - t.snapFrom) * _land(blow);
-        haze = _ease(blow);
+        haze = t.hazeFrom + (1 - t.hazeFrom) * _ease(blow);
         if (blow >= 1) {
           t.gather = gather;
           t.haze = haze;
@@ -453,8 +510,14 @@ class _GlassSweepState extends State<GlassSweep> with SingleTickerProviderStateM
       }
       t.progress = p;
       glassWaveFront(p, t.src, t.vw, t.vh, t.style, t.front);
-      // Nothing of the old page is left on the screen: it goes, and the lean with it.
-      if (t.old != null && t.front.hasCleared) _leave(t);
+      // Nothing of the old page is left on the screen: it goes, and the lean with it. Until then
+      // the lean, a picture of the old page too, is cut where the old page is: the next page
+      // behind the front is not bent by it.
+      if (t.old != null && t.front.hasCleared) {
+        _leave(t);
+      } else if (t.old != null) {
+        t.lean?.cut(_OldPage._ahead(t));
+      }
       // What the ring came out from under stays clear of the wave, live, for as long as the old
       // page is up (the kit's `sweep-keep` layer, over everything until the turn is over).
       t.keptA = t.old != null ? 1 : 0;
@@ -805,4 +868,105 @@ class _Wave extends CustomPainter {
 
   @override
   bool shouldRepaint(_Wave old) => old.turn != turn;
+}
+
+/// The lean a slide has the page in before its sweep, and how far in and how soft.
+class _Pulled {
+  _Pulled(this.lean);
+  final GlassPageLean lean;
+  double gather = 0, haze = 0;
+}
+
+/// Lets the page lean in while a [GlassSlideToConfirm] inside it is pulled, before its sweep
+/// (glass-sweep.ts `pullPage`): [GlassSweepTune.drag] of the way by the end of the track, back
+/// with the thumb when it is let go early. The [GlassSweep.turn] that the slide's `onConfirm`
+/// calls takes the lean from where the slide left it.
+///
+/// It is the box the page leans in around (`data-sweep-keep`): give it room for the held
+/// thumb's shadow, or the picture of the page cuts it off at the track.
+///
+/// ```dart
+/// GlassSweepPull(
+///   from: GlassSweepFrom.center,
+///   child: Padding(
+///     padding: const EdgeInsets.fromLTRB(32, 12, 32, 64),
+///     child: GlassSlideToConfirm(label: 'Slide to open', onConfirm: () => open(context)),
+///   ),
+/// )
+/// ```
+///
+/// Nothing leans where no sweep would play (reduced motion, no shaders, a sweep on the screen).
+class GlassSweepPull extends StatefulWidget {
+  const GlassSweepPull({super.key, required this.child, this.from, this.tune});
+  final Widget child;
+
+  /// Where the wave will come from: the page leans in towards it. Default: the [GlassSweep]'s.
+  final GlassSweepFrom? from;
+
+  /// The drag's numbers. Default: the [GlassSweep]'s.
+  final GlassSweepTune? tune;
+
+  @override
+  State<GlassSweepPull> createState() => _GlassSweepPullState();
+}
+
+class _GlassSweepPullState extends State<GlassSweepPull> {
+  _Pulled? _mine;
+  _GlassSweepState? _host;
+
+  /// A press has come since the last lean was taken or let go: only then is a new one begun
+  /// (the site's watch runs from a press until its lean is gone).
+  bool _armed = false, _wasHeld = false;
+
+  @override
+  void dispose() {
+    _drop();
+    super.dispose();
+  }
+
+  void _drop() {
+    final host = _host, mine = _mine;
+    if (mine != null && host != null && host._pulled == mine) host._dropPull();
+    _mine = null;
+  }
+
+  bool _heard(GlassSlideNotification n) {
+    final host = _host = context.findAncestorStateOfType<_GlassSweepState>();
+    if (host == null) return false;
+    // The sweep has taken the lean: it is no longer this one's to move.
+    if (_mine != null && host._pulled != _mine) {
+      _mine = null;
+      _armed = false;
+    }
+    if (n.held && !_wasHeld) _armed = true;
+    _wasHeld = n.held;
+    final tune = widget.tune ?? host.widget.tune;
+    final along = n.along.clamp(0.0, 1.0);
+    // The picture of the page is taken as the thumb first moves, not on the press.
+    if (_mine == null && _armed && along > 0 && tune.drag > 0 && host._can && host._pulled == null) {
+      final place = GlassSweep.placeOf(context, widget.from ?? host.widget.from);
+      final inner = host._inner.currentContext;
+      if (place != null && inner != null && GlassPageRipple.canGather(inner)) {
+        final lean = GlassPageRipple.leanOf(inner, place.at, span: place.span, keep: place.keep?.inflate(_ink), keepRadius: place.keepRadius + _ink);
+        if (lean != null) _mine = host._pulled = _Pulled(lean);
+      }
+      if (_mine == null) _armed = false;
+    }
+    final mine = _mine;
+    if (mine == null) return false;
+    // Let go and back at the start: the page is the page again.
+    if (along <= 0 && !n.held) {
+      _drop();
+      _armed = false;
+      return false;
+    }
+    final k = math.pow(along, math.max(0.05, tune.dragCurve)).toDouble();
+    mine.gather = tune.drag * k;
+    mine.haze = tune.dragHaze * k;
+    mine.lean.lean(mine.gather, mine.haze);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<GlassSlideNotification>(onNotification: _heard, child: widget.child);
 }

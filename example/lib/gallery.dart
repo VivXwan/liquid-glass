@@ -774,6 +774,7 @@ class _Scenes extends StatelessWidget {
     ('Sweep', 'sweep', () => const SweepScene(kind: 'offer')),
     ('Sweep, options', 'sweep', () => const SweepScene(kind: 'options')),
     ('Sweep, a route', 'sweep', () => const SweepScene(kind: 'route')),
+    ('Sweep, a slide', 'sweep', () => const SweepScene(kind: 'slide')),
     ('Navigation and tab bars', 'bars', () => const BarsScene()),
     ('Glass across routes', 'hero', () => const HeroScene()),
     ('Tuner', 'tuner', () => const TunerScene()),

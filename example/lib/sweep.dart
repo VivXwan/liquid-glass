@@ -11,6 +11,8 @@ import 'popups.dart';
 /// * `options` (SWEEP=options): where the wave comes from and its colours, then Play: the
 ///   page turns from one line of the Brihadaranyaka Upanishad (1.3.28) to the next.
 /// * `route` (SWEEP=route): the same, as a route pushed with `sweepTo`.
+/// * `slide` (SWEEP=slide): the site's landing page: the page leans in as the slide is pulled
+///   (`GlassSweepPull`), and a ring in the kit's palette opens from where it ended.
 class SweepScene extends StatelessWidget {
   const SweepScene({super.key, this.kind = const String.fromEnvironment('SWEEP')});
   final String kind;
@@ -22,6 +24,7 @@ class SweepScene extends StatelessWidget {
         child: switch (kind) {
           'options' => const _Options(),
           'route' => Navigator(onGenerateRoute: (_) => GlassSweepRoute(builder: (_) => const _Verse(0))),
+          'slide' => const _Slide(),
           _ => const _Offer(),
         },
       ),
@@ -113,6 +116,78 @@ class _OfferState extends State<_Offer> {
                   )
                 : Text('Annadanam at the temple, Sunday at 08:00', style: TextStyle(fontSize: 14, color: quiet)),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The landing page's turn (site/landing-turn.ts): a ring from where the slide ended, in the
+/// kit's palette, the blow a beat after the next page is there.
+class _Slide extends StatefulWidget {
+  const _Slide();
+
+  @override
+  State<_Slide> createState() => _SlideState();
+}
+
+class _SlideState extends State<_Slide> {
+  final _pull = GlobalKey();
+  bool _in = false;
+  int _again = 0;
+
+  Future<void> _open() {
+    final work = Future<void>.delayed(const Duration(milliseconds: 400));
+    void change() => setState(() => _in = true);
+    final played = GlassSweep.turn(
+      context,
+      control: _pull.currentContext,
+      from: GlassSweepFrom.center,
+      // Glass the page shows through: kept clear, it would be a hole in the wave.
+      keepClear: false,
+      tune: const GlassSweepTune(beat: 380),
+      work: work,
+      change: change,
+    );
+    if (!played) work.then((_) => Future<void>.delayed(const Duration(milliseconds: 520), change));
+    // The slide shows its spinner until then.
+    return work;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = _ink(context), quiet = _quiet(context);
+    return _Page(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          Text(_in ? 'Welcome' : 'Uttishthata jagrata', style: TextStyle(fontSize: 36, height: 40 / 36, fontWeight: FontWeight.w600, letterSpacing: -0.9, color: ink)),
+          Text(
+            _in ? 'The reading room is open.' : 'Arise, awake; go to the great ones and learn.',
+            style: TextStyle(fontSize: 15, color: quiet),
+          ),
+          if (_in)
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: GestureDetector(
+                onTap: () => setState(() {
+                  _in = false;
+                  _again++;
+                }),
+                child: Text('Back to the door', style: TextStyle(fontSize: 14, color: quiet, decoration: TextDecoration.underline, decorationColor: quiet)),
+              ),
+            )
+          else
+            // Room for the thumb's shadow: the page leans in around this box.
+            GlassSweepPull(
+              key: _pull,
+              from: GlassSweepFrom.center,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(32, 12, 32, 64),
+                child: SizedBox(width: 300, child: GlassSlideToConfirm(key: ValueKey(_again), label: 'Slide to enter', onConfirm: _open)),
+              ),
+            ),
         ],
       ),
     );

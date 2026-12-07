@@ -525,8 +525,20 @@ Found going back over parts D to F against the original; each done as a step of 
   SnapshotWidget does) and draws that picture twice, blurred white under it and as it is; only
   while lit. The light now comes first, as CSS orders it: the label's then blurs and fades, the
   list's is softened and cut to the glass, bloom and all.*
-- L5. **Sweep `pullPage`**: a slide's pull leans the page in before its sweep.
-- L6. **Sweep's lean cut**: the lean is cut to the old page as the sweep crosses it.
+- L5. ✅ **Sweep `pullPage`**: a slide's pull leans the page in before its sweep.
+  *Done: `GlassSweepPull` around a `GlassSlideToConfirm` (the site's `data-sweep-keep` box: the
+  page leans in around it). The slide tells the tree where its thumb is and whether it is held
+  (`GlassSlideNotification`); from the thumb's first move after a press the page leans
+  `drag × along^dragCurve` in, its ring `dragHaze × along^dragCurve` soft (0.2, 3 and 1 on
+  `GlassSweepTune`, the site's), and back with the thumb when let go early. The `GlassSweep.turn`
+  of the slide's `onConfirm` takes that lean and goes on from it (`leanFrom`, `hazeFrom`); a turn
+  that cannot play lets it go. A new lean needs a new press, as the site's watch does. Example:
+  SWEEP=slide (Scenes: Sweep, a slide), the landing page's turn (a ring from the slide, the kit's
+  palette, a 380 ms beat). Not ported: the landing's `sink` (the slide going in with the page).*
+- L6. ✅ **Sweep's lean cut**: the lean is cut to the old page as the sweep crosses it.
+  *Done: `GlassPageLean.cut(path)` keeps the lean's field to a path; while the wave crosses, the
+  sweep cuts it every frame to what is ahead of the front (the old page's own cut), so the next
+  page behind the front is not bent by it. (One commit with L5: both are in the sweep's turn.)*
 - L7. **Rim reflection of later glass**: a rim also mirrors glass painted after it.
 - L8. ✅ **Tuner keeps its tuning** across launches (the site's localStorage).
   *Done: the card's tuning, the dialog's with its dim, the lens's and the view are kept under the
