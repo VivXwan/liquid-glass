@@ -108,7 +108,10 @@ const double _settle = 0.16;
 const double _settleGlow = 0.7;
 
 /// What a morphing popup's light does to the content on it: how much it brightens it.
-const double _contentLift = 0.55;
+/// What a morphing popup's light does to the content on it (CONTENT_GLOW): it brightens it
+/// (`lift` × the light there) and leaves a soft white bloom around it (`bloom` px at most, its
+/// alpha `alpha` × half the light, at most).
+const double _contentLift = 0.55, _contentBloom = 7, _contentBloomAlpha = 0.65;
 
 /// A morphing surface's content follows each side of the glass, at most this much off its even size.
 const double _maxStretch = 1.06;
@@ -1364,6 +1367,8 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
     );
     label = _LabelTurn(turn: _labelTurn, tempo: widget.tempo ?? GlassTempo.app.value, child: label);
     if (s != null && drawn) {
+      // The light reaches what lies on the glass too (CSS: the filter, then the transform).
+      if (_morphs) label = _lit(_litAt(s, 0, 0), label);
       // The content goes with a pull, stretched as its glass is.
       final m = Matrix4.translationValues(_pull.offset.dx, _pull.offset.dy, 0)
         ..multiply(Matrix4.diagonal3Values(s.sc * _pull.sx, s.sc * _pull.sy, 1))
@@ -1379,8 +1384,6 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
       final blur = (_grows ? MenuGrow.labelBlur : Morph.labelBlur) * away;
       if (blur > 0.01) label = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.decal), child: label);
       if (away > 0) label = Opacity(opacity: 1 - away, child: label);
-      final lift = _morphs ? _litAt(s, 0, 0) : 0.0;
-      if (lift > 0) label = _brighten(lift, label);
     }
 
     final anchorLens = s != null && program != null ? _anchorLens(s) : null;
@@ -1468,18 +1471,26 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
     });
   }
 
-  /// How much the light brightens what lies at (x, y) from the control's centre (0: none).
+  /// How strong the light is at (x, y) from the control's centre (0: none).
   double _litAt(_Shape s, double x, double y) {
     final l = s.lit;
     if (l == null) return 0;
     final d = math.sqrt(math.pow(x - l.x, 2) + math.pow(y - l.y, 2)) / math.max(l.r, 1);
     final a = l.amount * math.exp(-d * d);
-    return a < 0.02 ? 0 : a * _contentLift;
+    return a < 0.02 ? 0 : a;
   }
 
-  static Widget _brighten(double lift, Widget child) {
-    final k = 1 + lift;
-    return ColorFiltered(colorFilter: ColorFilter.matrix([k, 0, 0, 0, 0, 0, k, 0, 0, 0, 0, 0, k, 0, 0, 0, 0, 0, 1, 0]), child: child);
+  /// [child] under light [a] (glass-popup.tsx `litAt`): `brightness(1 + a × lift)` and a white
+  /// `drop-shadow` of `bloom × min(a, 1)` px at `alpha × min(a / 2, 1)`.
+  static Widget _lit(double a, Widget child) {
+    if (a <= 0) return child;
+    final k = 1 + a * _contentLift;
+    // A CSS shadow's blur radius is twice its deviation.
+    return _Bloom(
+      sigma: _contentBloom * math.min(a, 1) / 2,
+      alpha: _contentBloomAlpha * math.min(a / 2, 1),
+      child: ColorFiltered(colorFilter: ColorFilter.matrix([k, 0, 0, 0, 0, 0, k, 0, 0, 0, 0, 0, k, 0, 0, 0, 0, 0, 1, 0]), child: child),
+    );
   }
 
   Widget _plainControl() => DecoratedBox(
@@ -1524,6 +1535,8 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
     if (!plain && s != null && c != null) {
       final m = s.morph, g = s.grow;
       final l = widget.contentPadding.deflateRect(c);
+      // (A light kept to the control never reaches the surface's content.) Lit first, then softened and cut.
+      if (_morphs && s.lit != null && s.lit!.blob > 0 && m != null) list = _lit(_litAt(s, m.cx - s.body.cx, m.cy - s.body.cy), list);
       if (_grows && g != null) {
         final inset = [g.cy - g.hy - l.top, l.right - (g.cx + g.hx), l.bottom - (g.cy + g.hy), g.cx - g.hx - l.left];
         if (_out > 0 && inset.any((v) => v > 0.5)) {
@@ -1556,10 +1569,6 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
         );
       } else if (s.ride != 0) {
         list = Transform.translate(offset: Offset(0, s.ride), child: list);
-      }
-      if (_morphs && s.lit != null && s.lit!.blob > 0 && m != null) {
-        final lift = _litAt(s, m.cx - s.body.cx, m.cy - s.body.cy);
-        if (lift > 0) list = _brighten(lift, list);
       }
     }
     final out = plain ? (_isOpen ? 1.0 : 0.0) : _out;
@@ -2121,5 +2130,78 @@ class GlassPopupSeparator extends StatelessWidget {
         color: ink.withValues(alpha: 0.15),
       ),
     );
+  }
+}
+
+/// A soft white bloom around [child]'s own shape (CSS `drop-shadow(0 0 r white)`). While it shows,
+/// the child is painted once, off screen (as [SnapshotWidget] does), and its picture drawn twice:
+/// white at [alpha] and blurred by [sigma] under it, then as it is. (Painting the child itself
+/// twice would take its kept layers from the first.)
+class _Bloom extends SingleChildRenderObjectWidget {
+  const _Bloom({required this.sigma, required this.alpha, required super.child});
+  final double sigma, alpha;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderBloom(sigma, alpha, MediaQuery.devicePixelRatioOf(context));
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderBloom r) => r
+    ..sigma = sigma
+    ..alpha = alpha
+    ..dpr = MediaQuery.devicePixelRatioOf(context);
+}
+
+class _RenderBloom extends RenderProxyBox {
+  _RenderBloom(this._sigma, this._alpha, this._dpr);
+
+  double _sigma, _alpha, _dpr;
+  set sigma(double v) {
+    if (v == _sigma) return;
+    _sigma = v;
+    markNeedsPaint();
+  }
+
+  set alpha(double v) {
+    if (v == _alpha) return;
+    _alpha = v;
+    markNeedsPaint();
+  }
+
+  set dpr(double v) {
+    if (v == _dpr) return;
+    _dpr = v;
+    markNeedsPaint();
+  }
+
+  /// Content a little past the box (a glyph's overhang) is kept in the picture.
+  static const _margin = 4.0;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final c = child;
+    if (c == null || size.isEmpty || _alpha <= 0.004) return super.paint(context, offset);
+    final bounds = (Offset.zero & size).inflate(_margin);
+    final layer = OffsetLayer();
+    final off = PaintingContext(layer, bounds);
+    off.paintChild(c, Offset.zero);
+    // ignore: invalid_use_of_protected_member
+    off.stopRecordingIfNeeded();
+    if (!layer.supportsRasterization()) {
+      layer.dispose();
+      return super.paint(context, offset);
+    }
+    final image = layer.toImageSync(bounds, pixelRatio: _dpr);
+    layer.dispose();
+    final src = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+    final dst = bounds.shift(offset);
+    final white = ColorFilter.matrix([0, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 0, _alpha, 0]);
+    final bloom = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..colorFilter = white;
+    if (_sigma > 0.05) bloom.imageFilter = ui.ImageFilter.blur(sigmaX: _sigma, sigmaY: _sigma, tileMode: TileMode.decal);
+    context.canvas
+      ..drawImageRect(image, src, dst, bloom)
+      ..drawImageRect(image, src, dst, Paint()..filterQuality = FilterQuality.medium);
+    image.dispose();
   }
 }

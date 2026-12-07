@@ -132,4 +132,28 @@ void main() {
     await g.up();
     await tester.pumpAndSettle();
   });
+
+  testWidgets('morph: under its light the content brightens and blooms white, and is itself again after', (tester) async {
+    final controller = GlassPopupController();
+    await tester.pumpWidget(_Bare(controller: controller, opening: GlassPopupOpening.morph, picked: []));
+    final bloom = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_Bloom');
+    expect(bloom, findsNothing);
+    await tester.tap(find.text('Open'));
+    var most = 0.0;
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      for (final e in bloom.evaluate()) {
+        final a = (e.widget as dynamic).alpha as double;
+        if (a > most) most = a;
+      }
+    }
+    // At most 0.65 × half the light.
+    expect(most, greaterThan(0.05));
+    expect(most, lessThanOrEqualTo(0.65));
+    await tester.pumpAndSettle();
+    expect(bloom, findsNothing);
+    expect(tester.takeException(), isNull);
+    controller.close();
+    await tester.pumpAndSettle();
+  });
 }

@@ -518,7 +518,13 @@ Found going back over parts D to F against the original; each done as a step of 
   when let go on it, wherever the pull has it; let go away, nothing opens and it swings back like
   gel. Open, the pull lets go (`triggerView.pull = shut`); none under reduced motion. Select,
   Dropdown Menu, Popover and Menu all get it.*
-- L4. **Popup morph bloom**: the content takes a white bloom under the morph's light, not only a brightening.
+- L4. ✅ **Popup morph bloom**: the content takes a white bloom under the morph's light, not only a brightening.
+  *Done: the site's CONTENT_GLOW in full: under light `a` the content is brightened by `a × 0.55`
+  and takes a white `drop-shadow` of `7 × min(a, 1)` px at `0.65 × min(a / 2, 1)`. Flutter has no
+  drop-shadow filter for a widget, so `_Bloom` paints the content once off screen (as
+  SnapshotWidget does) and draws that picture twice, blurred white under it and as it is; only
+  while lit. The light now comes first, as CSS orders it: the label's then blurs and fades, the
+  list's is softened and cut to the glass, bloom and all.*
 - L5. **Sweep `pullPage`**: a slide's pull leans the page in before its sweep.
 - L6. **Sweep's lean cut**: the lean is cut to the old page as the sweep crosses it.
 - L7. **Rim reflection of later glass**: a rim also mirrors glass painted after it.
