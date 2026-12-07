@@ -681,6 +681,16 @@ motion; tests; a gallery entry and a demo screen; one commit.
     Glass this one melts into shares its smoothing. Captures: SMOOTH=0..1.*
 43. **Text that reads on any backdrop (`GlassVibrantText`).** Its ink chosen per pixel from what
     lies behind it, dark over light and light over dark, as Apple's labels on glass.
+    ✅ *Done: `GlassVibrantText(text, style, textAlign, maxLines, light, dark, vibrancy 0.6,
+    threshold 0.55)`, a leaf render object that lays out as `Text` does. Its glyphs are drawn once
+    into a mask image (again when the text, style, size or pixel ratio change); a backdrop filter
+    over its box (shaders/vibrant.frag, placed each frame as the glass is, through its pass
+    corner) passes the backdrop through outside the glyphs and inks them from the backdrop
+    around each pixel (five reads 6 px apart): near-black over light, white over dark, the change
+    soft over ±0.1 of luminance, each taking some of the backdrop's hue. The experiment the plan
+    asked for (a blend mode inside a saveLayer) was not needed: a second sampler on the backdrop
+    shader works. Without the shader (tests, the web) the text is plain, inked for the page.
+    Demo: "Vibrant text" (SCENE=vibrant), beside plain text on the same band.*
 44. **Adaptive quality.** `GlassQuality.adaptive`: full until frames run late while glass is
     drawn, low until they have kept time a while.
 45. **A truer look without the shader.** Where glass cannot be drawn (the web, Skia): a blurred,

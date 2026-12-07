@@ -22,3 +22,4 @@ flutter:
     - shaders/control_lens.frag
     - shaders/gather.frag
     - shaders/wave.frag
+    - shaders/vibrant.frag

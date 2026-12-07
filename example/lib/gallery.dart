@@ -22,6 +22,7 @@ import 'refresh.dart';
 import 'screen.dart';
 import 'sheet.dart';
 import 'context_menu.dart';
+import 'vibrant.dart';
 import 'sweep.dart';
 import 'toast.dart';
 import 'tuner.dart';
@@ -798,6 +799,7 @@ class _Scenes extends StatelessWidget {
     ('Pull to refresh', 'refresh', () => const RefreshScene()),
     ('Sheet', 'sheet', () => const SheetScene()),
     ('Context menu', 'context', () => const ContextMenuScene()),
+    ('Vibrant text', 'vibrant', () => const VibrantScene()),
     ('Tuner', 'tuner', () => const TunerScene()),
   ];
 
