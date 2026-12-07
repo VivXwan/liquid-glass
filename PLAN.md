@@ -427,8 +427,18 @@ Each step names its source in the original (`src/components/liquid-glass/`).
 
 ### Part F: extras
 
-29. **`GlassTheme`** (a `ThemeExtension`) and presets: clear, frosted, tinted, iOS-like. It also sets the
+29. ✅ **`GlassTheme`** (a `ThemeExtension`) and presets: clear, frosted, tinted, iOS-like. It also sets the
     page colour, so a `GlassScope` is only needed where a panel differs.
+    *Done: `GlassTheme(surface, optics, blur, reduceTransparency, haptics)` in `ThemeData.extensions`,
+    read with `GlassTheme.of`. Every glass draws through GlassLayer, which merges the theme's optics
+    under its own (the glass's values win) and frosts clear glass at least the theme's blur; the
+    sliders' and switches' lens keeps its own look. `GlassScope.surfaceOf`/`plainOf`, and a scope
+    with no surface of its own, fall back to the theme's surface and plain mode before the
+    scaffold's colour and high contrast. Presets: `clear`, `frosted` (8 px, richer colour),
+    `tinted(color, darkColor:)`, `ios` (the bezel bend, split colours, a lit rim, the middle 1.04×).
+    `lerp` runs the colour and the blur, the rest changes half-way (MaterialApp animates a theme
+    change over 200 ms). The gallery's bar picks the look (LOOK= for captures); checked on macOS in
+    all four. No counterpart on the site (it themes with CSS variables).*
 30. **Haptics** on snaps, toggles, a confirmed slide and a press, off with one switch in the theme.
 31. **`GlassNavigationBar` and `GlassTabBar`**, built from Tabs and Button Group, for the bottom of an app.
 32. **Glass across routes.** A glass shape that morphs from one screen into the next, Hero-style, using

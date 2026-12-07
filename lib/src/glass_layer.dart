@@ -17,6 +17,7 @@ import 'engine/render_glass.dart';
 import 'engine/spring.dart';
 import 'glass_optics.dart';
 import 'glass_scope.dart';
+import 'glass_theme.dart';
 
 /// Clear glass bends what lies behind it; tinted glass is painted in a colour of its own.
 enum GlassMaterial { clear, tinted }
@@ -95,6 +96,14 @@ class GlassLayer extends StatefulWidget {
   static set debugAssumeDrawn(bool value) => glassAssumeDrawn = value;
 
   /// The press's light on the glass layer around [context] this frame (null: none), for tests.
+  /// The optics and frost the glass around [context] was last drawn with, the theme's under its
+  /// own; null outside any glass.
+  @visibleForTesting
+  static ({GlassOptics optics, double blur})? debugLookOf(BuildContext context) {
+    final state = context.findAncestorStateOfType<_GlassLayerState>();
+    return state == null ? null : (optics: state._optics, blur: state._blur);
+  }
+
   @visibleForTesting
   static GlassGlow? debugGlowOf(BuildContext context) {
     final state = context.findAncestorStateOfType<_GlassLayerState>();
@@ -651,7 +660,10 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     }
     final surface = rgbOf(GlassScope.surfaceOf(context));
     final clear = widget.material == GlassMaterial.clear;
-    final o = widget.optics;
+    // The app's glass ([GlassTheme]) under this one's own.
+    final theme = GlassTheme.of(context);
+    final o = _optics = identical(theme.optics, GlassTheme.clear.optics) ? widget.optics : theme.optics.merge(widget.optics);
+    _blur = clear ? math.max(widget.blur, theme.blur) : widget.blur;
 
     // The glass's colour: clear glass takes the tint (white on a light page, black on a dark one).
     final lum = luminanceOf(surface);
@@ -798,12 +810,16 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     if (changed) _wake();
   }
 
+  /// This glass's optics over the theme's, and its frost, as last built.
+  GlassOptics _optics = const GlassOptics();
+  double _blur = 0;
+
   Rgb get _shownColor => mixRgb(_colorFrom ?? _colorTo!, _colorTo!, _colorT);
 
   /// The glass on its canvas for a host [box] large (glass-layer.tsx `lens`), in the host's own
   /// units: the canvas sits under the same scale as the host, so the numbers are the original's.
   Widget _canvas(ui.FragmentProgram program, Size box, Rgb surface, bool clear, bool darkGlass) {
-    final o = widget.optics;
+    final o = _optics;
     final w = box.width, h = box.height;
     if (w < 2 || h < 2) return const SizedBox.shrink();
     final s = widget.swell ? math.max(0.5, _scale.x) : 1.0;
@@ -924,7 +940,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     // times a pixel. A frost mixed with the sharp picture, one that grows towards the rim, or
     // glass with droplets (a body that is not one rounded box) keeps the shader's.
     final preBlur = clear &&
-        widget.blur > 0 &&
+        _blur > 0 &&
         !_shaderFrost &&
         (o.frostMix ?? 1) >= 1 &&
         (o.frostEdge ?? 1) == 1 &&
@@ -980,7 +996,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
               blurCenter: math.max(0.0, o.clearBlur ?? 0.35),
               blurEdge: math.max(0.0, o.clearBlurEdge ?? 2.2),
               frost: clamp01(darkGlass ? (o.dark?.tint ?? widget.tint) : widget.tint),
-              blur: widget.blur,
+              blur: _blur,
               preBlurred: preBlur,
               blurMix: o.frostMix ?? 1,
               bezel: bezel,
@@ -1017,7 +1033,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
                       bottomLeft: Radius.circular(fit(corners[3])),
                     ),
               child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: widget.blur, sigmaY: widget.blur),
+                filter: ui.ImageFilter.blur(sigmaX: _blur, sigmaY: _blur),
                 child: const SizedBox.expand(),
               ),
             ),

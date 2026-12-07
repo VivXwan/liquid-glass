@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 
 import 'glass_group.dart';
+import 'glass_theme.dart';
 
 /// Shared state for the glass below it: where the pointer is (the rim light leans towards it)
 /// and the colour of the surface the glass sits on.
@@ -13,7 +14,8 @@ import 'glass_group.dart';
 class GlassScope extends StatefulWidget {
   const GlassScope({super.key, this.surface, this.reduceTransparency, required this.child});
 
-  /// The colour the glass below sits on. Left out: the theme's scaffold background.
+  /// The colour the glass below sits on. Left out: the [GlassTheme]'s surface, or the theme's
+  /// scaffold background.
   final Color? surface;
 
   /// Draw the glass below plainly, as the original does where it cannot draw glass: a frosted
@@ -29,11 +31,11 @@ class GlassScope extends StatefulWidget {
 
   /// Whether the glass at [context] is drawn plainly (see [reduceTransparency]).
   static bool plainOf(BuildContext context) =>
-      maybeOf(context)?.plain ?? MediaQuery.maybeHighContrastOf(context) ?? false;
+      maybeOf(context)?.plain ?? GlassTheme.of(context).reduceTransparency ?? MediaQuery.maybeHighContrastOf(context) ?? false;
 
   /// The surface colour the glass at [context] sits on.
   static Color surfaceOf(BuildContext context) =>
-      maybeOf(context)?.surface ?? Theme.of(context).scaffoldBackgroundColor;
+      maybeOf(context)?.surface ?? GlassTheme.of(context).surface ?? Theme.of(context).scaffoldBackgroundColor;
 
   @override
   State<GlassScope> createState() => _GlassScopeState();
@@ -69,8 +71,9 @@ class _GlassScopeState extends State<GlassScope> {
 
   @override
   Widget build(BuildContext context) {
-    final surface = widget.surface ?? _parent?.surface ?? Theme.of(context).scaffoldBackgroundColor;
-    final plain = widget.reduceTransparency ?? _parent?.plain ?? MediaQuery.maybeHighContrastOf(context) ?? false;
+    final theme = GlassTheme.of(context);
+    final surface = widget.surface ?? _parent?.surface ?? theme.surface ?? Theme.of(context).scaffoldBackgroundColor;
+    final plain = widget.reduceTransparency ?? _parent?.plain ?? theme.reduceTransparency ?? MediaQuery.maybeHighContrastOf(context) ?? false;
     // A nested scope only changes the surface; the pointer is tracked once, at the top.
     if (_parent != null) {
       return _GlassScopeMarker(

@@ -36,15 +36,25 @@ class GalleryPage extends StatefulWidget {
 }
 
 class _GalleryPageState extends State<GalleryPage> {
-  bool _dark = false;
+  bool _dark = const bool.fromEnvironment('DARK');
   int _tab = 0;
+  String _look = const String.fromEnvironment('LOOK', defaultValue: 'Clear');
+
+  /// The app's glass ([GlassTheme]) for the look picked in the bar, on this page.
+  GlassTheme _glass(Color page) => switch (_look) {
+        'Frosted' => GlassTheme.frosted,
+        'Tinted' => GlassTheme.tinted(const Color(0xFFFFC46B), darkColor: const Color(0xFF5A3A10)),
+        'iOS-like' => GlassTheme.ios,
+        _ => GlassTheme.clear,
+      }
+          .copyWith(surface: page);
 
   @override
   Widget build(BuildContext context) {
     final page = _dark ? const Color(0xFF121315) : const Color(0xFFECECEE);
     final ink = _dark ? Colors.white : const Color(0xFF171717);
     return Theme(
-      data: ThemeData(brightness: _dark ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Geist'),
+      data: ThemeData(brightness: _dark ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Geist', extensions: [_glass(page)]),
       child: Scaffold(
         backgroundColor: page,
         appBar: AppBar(
@@ -52,6 +62,14 @@ class _GalleryPageState extends State<GalleryPage> {
           surfaceTintColor: Colors.transparent,
           title: Text(_tab == 0 ? 'Liquid Glass' : 'Comparison scenes', style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
           actions: [
+            if (_tab == 0)
+              PopupMenuButton<String>(
+                tooltip: 'Glass: $_look',
+                icon: Icon(Icons.blur_on_outlined, color: ink),
+                initialValue: _look,
+                onSelected: (v) => setState(() => _look = v),
+                itemBuilder: (_) => [for (final v in const ['Clear', 'Frosted', 'Tinted', 'iOS-like']) PopupMenuItem(value: v, child: Text(v))],
+              ),
             if (_tab == 0)
               IconButton(
                 tooltip: _dark ? 'Light' : 'Dark',
