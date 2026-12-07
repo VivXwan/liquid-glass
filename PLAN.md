@@ -475,8 +475,19 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     a straight line and a cross-fade. Demo: `SCENE=hero`, Upanishad tiles opening into a panel of
     the verse (HERO_OPEN, HERO_AT and HERO_SLOW for captures), checked frame by frame on macOS
     in slow motion. No counterpart on the site (it has no routes between screens).*
-33. **Tuner screen** in the example (after the site's `glass-tuner.tsx`): sliders for every look value,
+33. ✅ **Tuner screen** in the example (after the site's `glass-tuner.tsx`): sliders for every look value,
     live, with the settings to copy out.
+    *Done: `SCENE=tuner` (Scenes: Tuner), the site's Card view: a `GlassCard` over stripes of
+    colour and a page of type (the Brihadaranyaka's Asato ma), beside the panel on a wide window
+    and above it on a phone. The site's four sections and 23 sliders with its ranges and steps
+    (frost, refraction, light, shadow; the shadow scales the card's own two layers), the bend
+    (radial, edge, bezel), the rim light following the cursor, and the colours per theme (tint
+    colour and cover, line colour, cover and width, rim shine), each slider with a way back to
+    its default; its presets (Today, Before 2.2.1, Glisse Regular and Default), reset all, light
+    and dark. Copy values puts the tuning on the clipboard as Dart, a `GlassCard(tint, blur,
+    shadows, optics: GlassOptics(…, dark: GlassDarkOptics(…)))`. Checked on macOS light and dark;
+    tests in example/test/tuner_test.dart. Not ported: the site's Lens view (Glisse's lens over a
+    picture) and Dialog view (the dialog's own tuning).*
 
 ### Part G: performance, then release
 

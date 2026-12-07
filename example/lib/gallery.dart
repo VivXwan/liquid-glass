@@ -20,6 +20,7 @@ import 'popups.dart';
 import 'ripple.dart';
 import 'sweep.dart';
 import 'toast.dart';
+import 'tuner.dart';
 import 'slide.dart';
 import 'slider.dart';
 import 'switch.dart';
@@ -768,6 +769,7 @@ class _Scenes extends StatelessWidget {
     ('Sweep, a route', 'sweep', () => const SweepScene(kind: 'route')),
     ('Navigation and tab bars', 'bars', () => const BarsScene()),
     ('Glass across routes', 'hero', () => const HeroScene()),
+    ('Tuner', 'tuner', () => const TunerScene()),
   ];
 
   @override

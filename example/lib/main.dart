@@ -11,6 +11,7 @@ import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
 import 'bars.dart';
 import 'hero.dart';
+import 'tuner.dart';
 import 'accordion.dart';
 import 'action.dart';
 import 'ripple.dart';
@@ -115,6 +116,7 @@ class DemoApp extends StatelessWidget {
       'sweep' => const SweepScene(),
       'bars' => const BarsScene(),
       'hero' => const HeroScene(),
+      'tuner' => const TunerScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };
