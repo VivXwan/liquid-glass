@@ -446,7 +446,7 @@ class SearchScene extends StatefulWidget {
 }
 
 class _SearchSceneState extends State<SearchScene> {
-  static const _files = ['Friday khutbah notes.md', 'Hajj checklist.pdf', 'Nawawi forty hadith.pdf', 'Ramadan plan.md', 'Sirah reading list.md', 'Zakat sheet.xlsx'];
+  static const _files = ['Bhagavad Gita notes.md', 'Char Dham checklist.pdf', 'Yoga Sutras commentary.pdf', 'Navaratri plan.md', 'Upanishad reading list.md', 'Daana sheet.xlsx'];
   String? _opened;
 
   static final layers = [
@@ -455,12 +455,12 @@ class _SearchSceneState extends State<SearchScene> {
       label: 'Apps',
       icon: Icon(Icons.grid_view_outlined),
       items: [
-        GlassSearchItem(value: 'calendar', label: 'Calendar', keywords: ['hijri']),
+        GlassSearchItem(value: 'calendar', label: 'Calendar', keywords: ['panchang', 'tithi']),
         GlassSearchItem(value: 'maps', label: 'Maps'),
         GlassSearchItem(value: 'notes', label: 'Notes'),
-        GlassSearchItem(value: 'prayer-times', label: 'Prayer times', keywords: ['salah', 'adhan']),
-        GlassSearchItem(value: 'qibla', label: 'Qibla', keywords: ['compass', 'kaaba']),
-        GlassSearchItem(value: 'quran', label: 'Quran', keywords: ['mushaf']),
+        GlassSearchItem(value: 'puja-times', label: 'Puja times', keywords: ['aarti', 'sandhya']),
+        GlassSearchItem(value: 'gita', label: 'Gita', keywords: ['scripture', 'shloka']),
+        GlassSearchItem(value: 'upanishads', label: 'Upanishads', keywords: ['vedanta']),
       ],
     ),
     GlassSearchLayer(
@@ -480,10 +480,10 @@ class _SearchSceneState extends State<SearchScene> {
       label: 'People',
       icon: Icon(Icons.people_outline),
       items: [
-        GlassSearchItem(value: 'bilal', label: 'Bilal ibn Rabah', description: 'The first muezzin'),
-        GlassSearchItem(value: 'muadh', label: 'Muadh ibn Jabal', description: 'Teacher of Yemen'),
-        GlassSearchItem(value: 'musab', label: 'Musab ibn Umayr', description: 'Envoy to Medina'),
-        GlassSearchItem(value: 'umar', label: 'Umar ibn al-Khattab', description: 'Al-Faruq'),
+        GlassSearchItem(value: 'shankara', label: 'Adi Shankaracharya', description: 'Teacher of Advaita'),
+        GlassSearchItem(value: 'valmiki', label: 'Valmiki', description: 'Poet of the Ramayana'),
+        GlassSearchItem(value: 'vyasa', label: 'Vyasa', description: 'Compiler of the Vedas'),
+        GlassSearchItem(value: 'patanjali', label: 'Patanjali', description: 'Author of the Yoga Sutras'),
       ],
     ),
     const GlassSearchLayer(
@@ -492,8 +492,8 @@ class _SearchSceneState extends State<SearchScene> {
       icon: Icon(Icons.bolt_outlined),
       items: [
         GlassSearchItem(value: 'new-note', label: 'New note', keywords: ['create', 'write']),
-        GlassSearchItem(value: 'sadaqah', label: 'Give sadaqah', keywords: ['charity', 'donate']),
-        GlassSearchItem(value: 'mute', label: 'Mute for prayer', keywords: ['silence', 'quiet']),
+        GlassSearchItem(value: 'daana', label: 'Give daana', keywords: ['charity', 'donate']),
+        GlassSearchItem(value: 'mute', label: 'Mute for meditation', keywords: ['silence', 'quiet']),
         GlassSearchItem(value: 'night', label: 'Night mode', keywords: ['dark']),
       ],
     ),

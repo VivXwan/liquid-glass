@@ -11,7 +11,7 @@ final _layers = [
     items: [
       GlassSearchItem(value: 'notes', label: 'Notes'),
       GlassSearchItem(value: 'maps', label: 'Maps'),
-      GlassSearchItem(value: 'qibla', label: 'Qibla', keywords: ['compass']),
+      GlassSearchItem(value: 'gita', label: 'Gita', keywords: ['scripture']),
     ],
   ),
   GlassSearchLayer(
@@ -19,10 +19,10 @@ final _layers = [
     label: 'Files',
     icon: const Icon(Icons.folder),
     search: (q) => Future.delayed(const Duration(milliseconds: 500), () => [
-          if ('nawawi.pdf'.contains(q.toLowerCase())) const GlassSearchItem(value: 'nawawi', label: 'Nawawi.pdf', description: 'Documents'),
+          if ('nasadiya.pdf'.contains(q.toLowerCase())) const GlassSearchItem(value: 'nasadiya', label: 'Nasadiya.pdf', description: 'Documents'),
         ]),
   ),
-  const GlassSearchLayer(value: 'people', label: 'People', icon: Icon(Icons.people), items: [GlassSearchItem(value: 'bilal', label: 'Bilal')]),
+  const GlassSearchLayer(value: 'people', label: 'People', icon: Icon(Icons.people), items: [GlassSearchItem(value: 'vyasa', label: 'Vyasa')]),
 ];
 
 Widget _app(List<String> seen, {FocusNode? focus}) => MaterialApp(
@@ -56,16 +56,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     // Notes starts with it; the slow layer has not answered yet.
     expect(find.text('Notes'), findsOneWidget);
-    expect(find.text('Nawawi.pdf'), findsNothing);
+    expect(find.text('Nasadiya.pdf'), findsNothing);
     expect(find.text('otes'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
-    expect(find.text('Nawawi.pdf'), findsOneWidget);
+    expect(find.text('Nasadiya.pdf'), findsOneWidget);
     expect(_height(tester), greaterThan(150));
     // The results are over the red box and answer a press.
-    await tester.tap(find.text('Nawawi.pdf'));
+    await tester.tap(find.text('Nasadiya.pdf'));
     await tester.pumpAndSettle();
-    expect(seen, ['files:nawawi']);
+    expect(seen, ['files:nasadiya']);
     // Done, the field empties and shuts.
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '');
     expect(_height(tester), 48);
@@ -79,12 +79,12 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Maps');
-    await tester.enterText(find.byType(TextField), 'compass');
+    await tester.enterText(find.byType(TextField), 'scripture');
     await tester.pumpAndSettle();
-    expect(find.text('Qibla'), findsOneWidget);
+    expect(find.text('Gita'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(seen, ['apps:qibla']);
+    expect(seen, ['apps:gita']);
     await tester.enterText(find.byType(TextField), 'zzz');
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
@@ -109,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     // The chosen layer lists what it has, and shows in the field.
     expect(find.text('Notes'), findsOneWidget);
-    expect(find.text('Bilal'), findsNothing);
+    expect(find.text('Vyasa'), findsNothing);
     expect(tester.widget<GlassLayer>(find.byType(GlassLayer)).droplet, GlassDroplet.merged);
     focus.requestFocus();
     await tester.pump();
@@ -123,11 +123,11 @@ void main() {
     await tester.pumpWidget(_app(seen));
     await tester.enterText(find.byType(TextField), 'a');
     await tester.pump(const Duration(milliseconds: 100));
-    // All three contain it: the layers' order holds (Maps, Qibla, then Bilal).
+    // All three contain it: the layers' order holds (Maps, Gita, then Vyasa).
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(seen, ['apps:qibla']);
+    expect(seen, ['apps:gita']);
   });
 }
