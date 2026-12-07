@@ -693,6 +693,14 @@ motion; tests; a gallery entry and a demo screen; one commit.
     Demo: "Vibrant text" (SCENE=vibrant), beside plain text on the same band.*
 44. **Adaptive quality.** `GlassQuality.adaptive`: full until frames run late while glass is
     drawn, low until they have kept time a while.
+    ✅ *Done: `GlassQuality.adaptive`, ruled by `GlassAdaptiveQuality` (one for the app; it
+    watches frame timings only while adaptive glass is in the scene). A frame is late when its
+    build or raster runs past the display's frame (its refresh rate, plus a tenth). Five late of
+    the last 30 drop all adaptive glass to low; back to full after 4 s with no late frame, the
+    wait doubling (to 32 s at most) each time it drops again within 10 s of coming back, so it
+    does not flicker. `GlassAdaptiveQuality.low` can be listened to. The example app runs
+    adaptive (captures stay at full unless QUALITY= says). On the test phone the gallery was not
+    GPU-bound (step 34), so it will mostly stay at full there; it is for phones where it is.*
 45. **A truer look without the shader.** Where glass cannot be drawn (the web, Skia): a blurred,
     tinted body with a lit rim and a sheen, nearer the glass than the plain fill.
 46. **A glass app bar.** `GlassSliverAppBar`: a large title over the page that folds into a small

@@ -5,6 +5,7 @@ library;
 export 'src/engine/glass_program.dart' show GlassProgram;
 export 'src/engine/outer_shadow.dart' show ShadowLayer;
 export 'src/engine/render_glass.dart' show GlassStats;
+export 'src/engine/adaptive_quality.dart' show GlassAdaptiveQuality;
 export 'src/glass_accordion.dart';
 export 'src/glass_action_button.dart';
 export 'src/glass_backdrop_group.dart';

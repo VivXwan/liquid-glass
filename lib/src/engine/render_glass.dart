@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import 'adaptive_quality.dart';
 import 'glass_lens.dart';
 import '../glass_backdrop_group.dart';
 import '../glass_theme.dart';
@@ -26,7 +27,7 @@ class GlassCanvas extends LeafRenderObjectWidget {
   RenderGlassCanvas createRenderObject(BuildContext context) => RenderGlassCanvas(program, lens, MediaQuery.devicePixelRatioOf(context))
     ..cohesive = cohesive
     ..backdropId = GlassBackdropGroup.idOf(context)
-    ..low = GlassTheme.of(context).quality == GlassQuality.low;
+    ..quality = GlassTheme.of(context).quality;
 
   @override
   void updateRenderObject(BuildContext context, RenderGlassCanvas renderObject) {
@@ -36,7 +37,7 @@ class GlassCanvas extends LeafRenderObjectWidget {
       ..cohesive = cohesive
       ..devicePixelRatio = MediaQuery.devicePixelRatioOf(context)
       ..backdropId = GlassBackdropGroup.idOf(context)
-      ..low = GlassTheme.of(context).quality == GlassQuality.low;
+      ..quality = GlassTheme.of(context).quality;
   }
 }
 
@@ -55,14 +56,33 @@ class RenderGlassCanvas extends RenderBox {
     markNeedsPaint();
   }
 
-  /// Drawn at [GlassQuality.low].
-  bool get low => _low;
-  bool _low = false;
-  set low(bool value) {
-    if (value == _low) return;
-    _low = value;
+  /// The quality it is drawn at ([GlassTheme.quality]).
+  GlassQuality get quality => _quality;
+  GlassQuality _quality = GlassQuality.full;
+  set quality(GlassQuality value) {
+    if (value == _quality) return;
+    if (attached && _quality == GlassQuality.adaptive) _unwatch();
+    _quality = value;
+    if (attached && value == GlassQuality.adaptive) _watch();
+    _qualityChanged();
+  }
+
+  /// Drawn low now: at [GlassQuality.low], or adaptive while frames run late.
+  bool get low => _quality == GlassQuality.low || (_quality == GlassQuality.adaptive && GlassAdaptiveQuality.low.value);
+
+  void _qualityChanged() {
     _filter = null;
     markNeedsPaint();
+  }
+
+  void _watch() {
+    GlassAdaptiveQuality.add();
+    GlassAdaptiveQuality.low.addListener(_qualityChanged);
+  }
+
+  void _unwatch() {
+    GlassAdaptiveQuality.low.removeListener(_qualityChanged);
+    GlassAdaptiveQuality.remove();
   }
 
   /// The glass this canvas draws, as last given.
@@ -80,6 +100,7 @@ class RenderGlassCanvas extends RenderBox {
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
+    if (_quality == GlassQuality.adaptive) _watch();
     _group = RenderGlassGroup.of(this)?..add(this);
     _host = null;
     for (RenderObject? o = parent; o != null; o = o.parent) {
@@ -92,6 +113,7 @@ class RenderGlassCanvas extends RenderBox {
 
   @override
   void detach() {
+    if (_quality == GlassQuality.adaptive) _unwatch();
     _group?.remove(this);
     _group = null;
     _host = null;
@@ -186,7 +208,7 @@ class RenderGlassCanvas extends RenderBox {
       _filterNear = near;
       _filterLate = late;
       final scale = math.sqrt(m[0] * m[0] + m[1] * m[1]);
-      _lens.write(_shader, origin: Offset(m[12], m[13]) * _dpr, pass: pass, dpr: _dpr * (scale > 0 ? scale : 1), near: near, late: late, low: _low);
+      _lens.write(_shader, origin: Offset(m[12], m[13]) * _dpr, pass: pass, dpr: _dpr * (scale > 0 ? scale : 1), near: near, late: late, low: low);
       _filter = ui.ImageFilter.shader(_shader);
     }
     if (sw != null) GlassStats.record(sw.elapsedMicroseconds, reused: same);

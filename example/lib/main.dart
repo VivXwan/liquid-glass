@@ -61,7 +61,7 @@ import 'tabs.dart';
 ///   HOVER_AT=x,y                or at this point
 ///   SHOTS=ms,ms,...             with LET_GO: a capture at each of these times after letting go, NAME-ms.png
 ///   PRESS2=label, LET_GO2=ms    after the first press, press `label` too and let go (Start over)
-///   QUALITY=low                 all glass at GlassQuality.low
+///   QUALITY=low|full|adaptive   all glass at that GlassQuality (default: adaptive, full in captures)
 ///   FRAMES=k                    with PRESS and LET_GO: let go at once, then capture exactly k
 ///                               frames of 1/60 s later (tabs.mjs FRAMES=k drives the site the same way)
 const _capture = String.fromEnvironment('CAPTURE');
@@ -150,10 +150,16 @@ class DemoApp extends StatelessWidget {
           brightness: b,
           scaffoldBackgroundColor: b == Brightness.dark ? const Color(0xFF121315) : const Color(0xFFFAFAFA),
           useMaterial3: true,
-          // QUALITY=low, SMOOTH=0..1 (captures): the theme's quality and corner smoothing.
+          // QUALITY=, SMOOTH=0..1 (captures): the theme's quality and corner smoothing.
           extensions: [
             GlassTheme(
-              quality: _quality == 'low' ? GlassQuality.low : GlassQuality.full,
+              // The app adapts to the phone; a capture is drawn at full unless it says.
+              quality: switch (_quality) {
+                'low' => GlassQuality.low,
+                'adaptive' => GlassQuality.adaptive,
+                'full' => GlassQuality.full,
+                _ => _capture.isEmpty ? GlassQuality.adaptive : GlassQuality.full,
+              },
               optics: _smooth.isEmpty ? const GlassOptics() : GlassOptics(cornerSmoothing: double.parse(_smooth)),
             ),
           ],

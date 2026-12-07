@@ -117,4 +117,8 @@ enum GlassQuality {
   /// at the rim is a little grainier), the rim's mirror from half as many, a shader frost from 12
   /// in place of 32. The shapes, light and motion are the same.
   low,
+
+  /// Full until frames run late while glass is shown, then low until they have kept time a
+  /// while ([GlassAdaptiveQuality] says when, for the whole app).
+  adaptive,
 }
