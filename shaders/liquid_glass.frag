@@ -32,6 +32,10 @@ uniform sampler2D uTexture;
 
 // Every other value, packed into mat4s (Metal has 31 buffer slots): see tool/gen_uniforms.py.
 #include "uniforms.glsl"
+// Taps per read of the rim mirror (three depths × what it sees and what lies under it × three
+// across: 18 reads, 36 taps; 72 before). At low quality (uQuality 0, GlassQuality.low) one, and every blurred read
+// of the backdrop one read.
+#define MIRROR_TAPS 2
 
 out vec4 fragColor;
 
@@ -59,7 +63,7 @@ vec3 sampleAt(vec2 p) {
   return c.rgb + (1.0 - c.a) * uSurface;
 }
 vec3 backdropLod(vec2 p, float lod) {
-  if (lod < 0.05) return sampleAt(p);
+  if (lod < 0.05 || uQuality < 0.5) return sampleAt(p);
   float o = exp2(lod) * 0.25;
   return (sampleAt(p + vec2(-o, -o)) + sampleAt(p + vec2(o, -o)) + sampleAt(p + vec2(-o, o)) + sampleAt(p + vec2(o, o))) * 0.25;
 }
@@ -72,9 +76,11 @@ vec3 frosted(vec2 p, float sigma) {
   float lod = max(log2(sigma * 0.8 * uUnit) - 0.5, 0.0);
   vec3 sum = vec3(0.0);
   float total = 0.0;
+  float n = uQuality < 0.5 ? 12.0 : 32.0;
   for (int i = 0; i < 32; i++) {
+    if (float(i) >= n) break;
     float f = float(i) + 0.5;
-    float r = sqrt(f / 32.0) * 2.5 * sigma;
+    float r = sqrt(f / n) * 2.5 * sigma;
     float a = f * 2.39996323;
     float w = exp(-0.5 * r * r / (sigma * sigma));
     sum += backdrop(toUv(p + r * vec2(cos(a), sin(a))), lod) * w;
@@ -170,19 +176,21 @@ float field(vec2 p) {
 // its centre from the lens centre and half size; uLateLook: its colour and corner radius).
 // The original reads a mip level of a half-size picture of the surroundings: a box 2^L wide,
 // averaged. Four taps a quarter box apart left text near the rim as crisp copies; each of the
-// mirror's nine reads (k) takes its four on its own turn of a spiral out to half the box instead,
-// so between them they cover it.
+// mirror's nine reads (k) takes MIRROR_TAPS on its own turn of a spiral out to half the box
+// instead, so between them they cover it (18 points; 9 at low quality, one a read).
 vec3 aroundLod(vec2 p, float lod, float k) {
   if (lod < 0.05) return sampleAt(p);
   float o = exp2(lod) * 0.5;
+  float n = uQuality < 0.5 ? 1.0 : float(MIRROR_TAPS);
   vec3 c = vec3(0.0);
-  for (int j = 0; j < 4; j++) {
-    float f = k * 4.0 + float(j) + 0.5;
-    float r = o * sqrt(f / 36.0);
+  for (int j = 0; j < MIRROR_TAPS; j++) {
+    if (float(j) >= n) break;
+    float f = k * n + float(j) + 0.5;
+    float r = o * sqrt(f / (9.0 * n));
     float a = f * 2.39996323;
     c += sampleAt(p + r * vec2(cos(a), sin(a)));
   }
-  return c * 0.25;
+  return c / n;
 }
 vec3 around(vec2 d, float spread, float k) {
   vec3 c = aroundLod(toUv(d), log2(max(spread * uUnit, 1.0)), k);
@@ -217,9 +225,11 @@ vec3 frostedRadial(vec2 q, float dq, float sigma) {
   float lod = max(log2(sigma * 0.8 * uUnit) - 0.5, 0.0);
   vec3 sum = vec3(0.0);
   float total = 0.0;
+  float n = uQuality < 0.5 ? 12.0 : 32.0;
   for (int i = 0; i < 32; i++) {
+    if (float(i) >= n) break;
     float f = float(i) + 0.5;
-    float r = sqrt(f / 32.0) * 2.5 * sigma;
+    float r = sqrt(f / n) * 2.5 * sigma;
     float a = f * 2.39996323;
     vec2 t = q + r * vec2(cos(a), sin(a));
     float dt = shape(t);

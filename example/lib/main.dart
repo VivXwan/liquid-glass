@@ -46,7 +46,7 @@ import 'tabs.dart';
 ///   DRAG_HOLD=ms                how long it is held there before the capture (default 450)
 ///   LET_GO=ms                   then let go, and capture this long after
 ///   SCROLL=px | anim:px         scroll the scroll scene this far before the capture (anim:
-///                               captures halfway through an animated scroll)
+///                               captures halfway through an animated scroll of SCROLL_MS, 800)
 ///   STILL=true                  reduced motion (the site's crops take `reducedMotion: 'reduce'`)
 ///   CAPTURE_DPR=2               the pixel ratio of the capture (the glass is drawn for it)
 ///   GLASS_STATS=true            instead of a PNG, print frame times and the glass's own cost
@@ -56,6 +56,7 @@ import 'tabs.dart';
 ///   HOVER_AT=x,y                or at this point
 ///   SHOTS=ms,ms,...             with LET_GO: a capture at each of these times after letting go, NAME-ms.png
 ///   PRESS2=label, LET_GO2=ms    after the first press, press `label` too and let go (Start over)
+///   QUALITY=low                 all glass at GlassQuality.low
 ///   FRAMES=k                    with PRESS and LET_GO: let go at once, then capture exactly k
 ///                               frames of 1/60 s later (tabs.mjs FRAMES=k drives the site the same way)
 const _capture = String.fromEnvironment('CAPTURE');
@@ -70,6 +71,7 @@ const _drag = String.fromEnvironment('DRAG');
 const _dragHold = int.fromEnvironment('DRAG_HOLD', defaultValue: 450);
 const _letGo = int.fromEnvironment('LET_GO', defaultValue: -1);
 const _statsMs = int.fromEnvironment('STATS_MS', defaultValue: 900);
+const _scrollMs = int.fromEnvironment('SCROLL_MS', defaultValue: 800);
 const _frames = int.fromEnvironment('FRAMES', defaultValue: -1);
 const _hover = String.fromEnvironment('HOVER');
 const _hoverAt = String.fromEnvironment('HOVER_AT');
@@ -77,6 +79,7 @@ const _hoverWait = int.fromEnvironment('HOVER_WAIT', defaultValue: 1200);
 const _press2 = String.fromEnvironment('PRESS2');
 const _letGo2 = int.fromEnvironment('LET_GO2', defaultValue: -1);
 const _shots = String.fromEnvironment('SHOTS');
+const _quality = String.fromEnvironment('QUALITY');
 // After the presses: type this into the focused text field, then wait TYPE_AT ms.
 const _type = String.fromEnvironment('TYPE');
 const _typeAt = int.fromEnvironment('TYPE_AT', defaultValue: 1500);
@@ -125,6 +128,7 @@ class DemoApp extends StatelessWidget {
       theme: ThemeData(
         scaffoldBackgroundColor: const Color(0xFFFAFAFA),
         useMaterial3: true,
+        extensions: [if (_quality == 'low') const GlassTheme(quality: GlassQuality.low)],
       ),
       home: scene,
       // Around the navigator, so what opens in its overlay (a popup) is captured too.
@@ -171,7 +175,7 @@ class _CaptureState extends State<_Capture> {
       unawaited(
         _scrollController.animateTo(
           double.parse(_scroll.substring(5)),
-          duration: const Duration(milliseconds: 800),
+          duration: const Duration(milliseconds: _scrollMs),
           curve: Curves.linear,
         ),
       );
@@ -277,12 +281,20 @@ class _CaptureState extends State<_Capture> {
           : _timings.map((t) => f(t).inMicroseconds).reduce((a, b) => a + b) /
                 n /
                 1000;
-      stdout.writeln(
-        'frames $n, build ${avg((t) => t.buildDuration).toStringAsFixed(2)} ms, '
-        'raster ${avg((t) => t.rasterDuration).toStringAsFixed(2)} ms; glass: ${GlassStats.calls} calls, '
-        '${GlassStats.reused} reused, ${(GlassStats.micros / (GlassStats.calls == 0 ? 1 : GlassStats.calls)).toStringAsFixed(1)} µs each, '
-        '${(GlassStats.micros / (n == 0 ? 1 : n) / 1000).toStringAsFixed(3)} ms per frame',
-      );
+      // A frame's whole span, vsync to the raster thread's end: on a phone the raster thread waits
+      // on the GPU for the next swapchain image, so a GPU-bound frame shows here.
+      final spans = [for (final t in _timings) t.totalSpan.inMicroseconds / 1000]..sort();
+      final budget = 1000 / ui.PlatformDispatcher.instance.views.first.display.refreshRate;
+      final late = spans.where((s) => s > budget).length;
+      final line =
+          'frames $n, build ${avg((t) => t.buildDuration).toStringAsFixed(2)} ms, '
+          'raster ${avg((t) => t.rasterDuration).toStringAsFixed(2)} ms, '
+          'span ${avg((t) => t.totalSpan).toStringAsFixed(2)} ms (p90 ${n == 0 ? 0 : spans[(n * 0.9).floor().clamp(0, n - 1)].toStringAsFixed(2)}), '
+          '${n == 0 ? 0 : (100 * late / n).round()}% over ${budget.toStringAsFixed(1)} ms; glass: ${GlassStats.calls} calls, '
+          '${GlassStats.reused} reused, ${(GlassStats.micros / (GlassStats.calls == 0 ? 1 : GlassStats.calls)).toStringAsFixed(1)} µs each, '
+          '${(GlassStats.micros / (n == 0 ? 1 : n) / 1000).toStringAsFixed(3)} ms per frame';
+      // Android sends stdout nowhere; print reaches logcat.
+      Platform.isAndroid ? debugPrint('GLASS_STATS $line') : stdout.writeln(line);
       exit(0);
     }
     final boundary =

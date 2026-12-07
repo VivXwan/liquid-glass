@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
+import 'package:liquid_glass_ui/src/engine/glass_lens.dart';
+import 'package:liquid_glass_ui/src/engine/uniform_layout.g.dart';
 
 Widget _app(Widget child, {GlassTheme? glass, Brightness brightness = Brightness.light}) => MaterialApp(
       theme: ThemeData(brightness: brightness, extensions: [?glass]),
@@ -27,6 +29,37 @@ void main() {
     expect(half.blur, 4);
     expect(half.optics, GlassTheme.frosted.optics);
     expect(GlassTheme.clear.lerp(GlassTheme.frosted, 0.25).optics, GlassTheme.clear.optics);
+  });
+
+  test('quality: full unless asked, kept by copyWith, changed half-way by lerp', () {
+    expect(GlassTheme.clear.quality, GlassQuality.full);
+    final low = GlassTheme.frosted.copyWith(quality: GlassQuality.low);
+    expect(low.quality, GlassQuality.low);
+    expect(low.blur, 8);
+    expect(low, isNot(GlassTheme.frosted));
+    expect(low.copyWith(blur: 2).quality, GlassQuality.low);
+    expect(GlassTheme.frosted.lerp(low, 0.4).quality, GlassQuality.full);
+    expect(GlassTheme.frosted.lerp(low, 0.6).quality, GlassQuality.low);
+
+    // What the shader is told: 1 at full quality, 0 at low.
+    final lens = GlassLens(
+      width: 100,
+      height: 40,
+      unit: 1,
+      cx: 50,
+      cy: 20,
+      hx: 50,
+      hy: 20,
+      radius: 20,
+      bevel: 10,
+      shadow: 0,
+      shadowSoftness: 0,
+      shadowOffset: 0,
+      color: (r: 1.0, g: 1.0, b: 1.0),
+      surface: (r: 0.9, g: 0.9, b: 0.9),
+    );
+    expect(lens.uniforms(origin: Offset.zero, dpr: 2)[UniformLayout.uQuality], 1);
+    expect(lens.uniforms(origin: Offset.zero, dpr: 2, low: true)[UniformLayout.uQuality], 0);
   });
 
   testWidgets('of: the theme in ThemeData, or clear', (tester) async {

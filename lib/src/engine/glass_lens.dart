@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'constants.dart';
 import 'spring.dart';
 import 'uniform_layout.g.dart';
+import '../glass_theme.dart' show GlassQuality;
 
 /// An RGB colour, each channel 0–1.
 typedef Rgb = ({double r, double g, double b});
@@ -243,7 +244,7 @@ class GlassLens {
   /// [dpr]: physical px per canvas px. [near]: the glass this one melts into
   /// ([GlassNeighbours.nearValues] each, [nearStride] numbers apiece, 4 at most); [late]: glass painted after this
   /// one that its rim mirrors ([lateStride] numbers apiece, 4 at most). Both are in this glass's design
-  /// units, from its lens centre.
+  /// units, from its lens centre. [low]: drawn at [GlassQuality.low].
   void write(
     ui.FragmentShader shader, {
     required ui.Offset origin,
@@ -251,9 +252,27 @@ class GlassLens {
     required double dpr,
     List<double> near = const [],
     List<double> late = const [],
+    bool low = false,
+  }) {
+    final u = uniforms(origin: origin, pass: pass, dpr: dpr, near: near, late: late, low: low);
+    // uSize (the first two floats) is set by the engine.
+    for (var i = 2; i < u.length; i++) {
+      shader.setFloat(i, u[i]);
+    }
+  }
+
+  /// The floats [write] sets, each at its [UniformLayout] offset.
+  Float32List uniforms({
+    required ui.Offset origin,
+    ui.Offset pass = ui.Offset.zero,
+    required double dpr,
+    List<double> near = const [],
+    List<double> late = const [],
+    bool low = false,
   }) {
     final u = Float32List(UniformLayout.floatCount);
     void set(int at, List<double> values) => u.setAll(at, values);
+    set(UniformLayout.uQuality, [low ? 0 : 1]);
 
     final r = refraction;
     final clear = clearness;
@@ -410,10 +429,6 @@ class GlassLens {
       u.setRange(UniformLayout.uLate[i], UniformLayout.uLate[i] + 4, late, i * lateStride);
       u.setRange(UniformLayout.uLateLook[i], UniformLayout.uLateLook[i] + 4, late, i * lateStride + 4);
     }
-
-    // uSize (the first two floats) is set by the engine.
-    for (var i = 2; i < u.length; i++) {
-      shader.setFloat(i, u[i]);
-    }
+    return u;
   }
 }

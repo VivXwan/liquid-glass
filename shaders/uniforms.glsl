@@ -75,6 +75,7 @@ uniform mat4 uPack0, uPack1, uPack2, uPack3, uPack4, uPack5, uPack6, uPack7, uPa
 #define uNearFade uPack20[2].y
 #define uLateCount uPack20[2].z
 #define uDropCount uPack20[2].w
+#define uQuality uPack20[3].x
 #define uNear0 uPack3[0]
 #define uNear1 uPack3[1]
 #define uNear2 uPack3[2]

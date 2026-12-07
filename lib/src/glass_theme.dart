@@ -20,7 +20,14 @@ import 'glass_optics.dart';
 /// theme's; the theme sets what they leave out.
 @immutable
 class GlassTheme extends ThemeExtension<GlassTheme> {
-  const GlassTheme({this.surface, this.optics = const GlassOptics(), this.blur = 0, this.reduceTransparency, this.haptics = true});
+  const GlassTheme({
+    this.surface,
+    this.optics = const GlassOptics(),
+    this.blur = 0,
+    this.reduceTransparency,
+    this.haptics = true,
+    this.quality = GlassQuality.full,
+  });
 
   /// The colour the glass sits on. Left out: the theme's scaffold background.
   final Color? surface;
@@ -37,6 +44,10 @@ class GlassTheme extends ThemeExtension<GlassTheme> {
 
   /// Whether presses, toggles, snaps and a confirmed slide are felt (a light tap of the phone).
   final bool haptics;
+
+  /// How much each glass reads to draw itself: [GlassQuality.low] for slow phones, or while the
+  /// system saves power (the app knows: a battery plugin's power-save state, say).
+  final GlassQuality quality;
 
   /// The kit's own glass: clear, bending at the rim, lit from above.
   static const clear = GlassTheme();
@@ -64,12 +75,14 @@ class GlassTheme extends ThemeExtension<GlassTheme> {
   static GlassTheme of(BuildContext context) => Theme.of(context).extension<GlassTheme>() ?? clear;
 
   @override
-  GlassTheme copyWith({Color? surface, GlassOptics? optics, double? blur, bool? reduceTransparency, bool? haptics}) => GlassTheme(
+  GlassTheme copyWith({Color? surface, GlassOptics? optics, double? blur, bool? reduceTransparency, bool? haptics, GlassQuality? quality}) =>
+      GlassTheme(
         surface: surface ?? this.surface,
         optics: optics ?? this.optics,
         blur: blur ?? this.blur,
         reduceTransparency: reduceTransparency ?? this.reduceTransparency,
         haptics: haptics ?? this.haptics,
+        quality: quality ?? this.quality,
       );
 
   /// Between two themes: the colour and the blur run, the rest changes half-way.
@@ -83,13 +96,25 @@ class GlassTheme extends ThemeExtension<GlassTheme> {
       blur: lerpDouble(blur, other.blur, t)!,
       reduceTransparency: near.reduceTransparency,
       haptics: near.haptics,
+      quality: near.quality,
     );
   }
 
   @override
   bool operator ==(Object other) =>
-      other is GlassTheme && other.surface == surface && other.optics == optics && other.blur == blur && other.reduceTransparency == reduceTransparency && other.haptics == haptics;
+      other is GlassTheme && other.surface == surface && other.optics == optics && other.blur == blur && other.reduceTransparency == reduceTransparency && other.haptics == haptics && other.quality == quality;
 
   @override
-  int get hashCode => Object.hash(surface, optics, blur, reduceTransparency, haptics);
+  int get hashCode => Object.hash(surface, optics, blur, reduceTransparency, haptics, quality);
+}
+
+/// How much each glass reads of what lies behind it ([GlassTheme.quality]).
+enum GlassQuality {
+  /// As the original draws it.
+  full,
+
+  /// About a third of the reads: each blurred read of the backdrop one read (the bend's softening
+  /// at the rim is a little grainier), the rim's mirror from half as many, a shader frost from 12
+  /// in place of 32. The shapes, light and motion are the same.
+  low,
 }

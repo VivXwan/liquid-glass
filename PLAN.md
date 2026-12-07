@@ -563,15 +563,33 @@ Found going back over parts D to F against the original; each done as a step of 
     strongly as the site (Clear next to Save, measured in step 2),
     `BackdropGroup` sharing, a lower-quality mode for slow devices and low-power mode. Profile on a
     mid-range Android phone and an older iPhone.
-    *In progress. Done: `GlassBackdropGroup`, the glass under it sharing one picture of the page
+    ✅ *Done: `GlassBackdropGroup`, the glass under it sharing one picture of the page
     (Impeller's backdrop id; Flutter's own `BackdropKey` keeps its id private, so the kit gives out
     its own). Opt-in only: each glass sees the page as it was at the first, so it is for glass that
     lies over neither glass nor what is painted after the first (a list over one page, not rows
     that paint their own backgrounds; SCENE=scroll FIXED=true [SHARED=true] shows both). Captures
-    shared and not are the same to 4 levels in 255. Its gain is GPU time (one full-screen copy
-    instead of one per glass), which a Mac's raster times do not show (1.6–2.1 ms either way):
-    it is to be measured on a phone. Left: the rim's 72 reads, the low-quality mode, and the
-    profiling on a phone and an older iPhone.*
+    shared and not are the same to 4 levels in 255.
+    The rim's mirror reads half as much: 2 taps a read on the spiral instead of 4 (36 per rim pixel,
+    from 72), the compare capture within 0.03 levels on average of before. A small blurred picture
+    as the original's cannot be had (a backdrop shader filter gets one texture, no mips), and a
+    wider gaussian gather in its place (σ half a box, as a mip read) spread the colour inwards
+    and lost the thin bright line, so the three reads across stay. The 1.3× stronger mirror is not
+    the blur: Clear and Back mirror Save and Next, which are painted after them and come in as
+    solid shapes (`uLate`); their softness moves it slowly (0.6× as soft: 16.4 → 14.2, the site
+    11.8), so it is left as the original's model gives it and noted here as unexplained.
+    `GlassTheme(quality: GlassQuality.low)`: every blurred read of the backdrop one read, the
+    mirror one tap a read, a shader frost 12 taps (`uQuality`); the bend's softening at the rim
+    is grainier, the rest the same. The kit cannot see the system's power saving (Flutter does
+    not say), so the app sets it, e.g. from a battery plugin.
+    Profiled on a Motorola Signature (Android 17, 120 Hz) in a profile build, the gallery
+    scrolling for 3 s (SCROLL=anim:5000 SCROLL_MS=3000 GLASS_STATS=true; the stats
+    line now gives the frame's whole span and the share over budget, printed to logcat on
+    Android). Interleaved runs, old shader / new / low: raster 9.8–10.6 ms each, 33–48 % of
+    frames over 8.3 ms, all within noise. With no glass shader at all the gallery still has 23 %
+    over (raster 5.2 ms): what holds this phone back is the page and the number of backdrop
+    passes, not the reads in the shader; the scroll scene (cards over one page) has 4–6 % over,
+    shared or not. A phone that warms up moves the numbers more than any of this (raster
+    6.4 → 10 ms over a dozen runs). Left to the user: an older iPhone (none attached).*
 35. **The example app.** One screen per component that rebuilds its docs demo, plus a full screen built
     from them (after the site's "Building a screen"). This is the app you test.
 36. **Release.** Golden tests from the compare scenes, API docs, README, CHANGELOG, then pub.dev

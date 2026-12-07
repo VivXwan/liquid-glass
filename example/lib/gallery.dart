@@ -58,7 +58,7 @@ class _GalleryPageState extends State<GalleryPage> {
     final page = _dark ? const Color(0xFF121315) : const Color(0xFFECECEE);
     final ink = _dark ? Colors.white : const Color(0xFF171717);
     return Theme(
-      data: ThemeData(brightness: _dark ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Geist', extensions: [_glass(page)]),
+      data: ThemeData(brightness: _dark ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Geist', extensions: [_glass(page).copyWith(quality: GlassTheme.of(context).quality)]),
       child: Scaffold(
         backgroundColor: page,
         appBar: AppBar(

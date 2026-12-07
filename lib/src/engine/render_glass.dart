@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import 'glass_lens.dart';
 import '../glass_backdrop_group.dart';
+import '../glass_theme.dart';
 import 'glass_neighbours.dart';
 
 /// Draws one glass canvas: the lens shader run over the backdrop, inside its own bounds.
@@ -24,7 +25,8 @@ class GlassCanvas extends LeafRenderObjectWidget {
   @override
   RenderGlassCanvas createRenderObject(BuildContext context) => RenderGlassCanvas(program, lens, MediaQuery.devicePixelRatioOf(context))
     ..cohesive = cohesive
-    ..backdropId = GlassBackdropGroup.idOf(context);
+    ..backdropId = GlassBackdropGroup.idOf(context)
+    ..low = GlassTheme.of(context).quality == GlassQuality.low;
 
   @override
   void updateRenderObject(BuildContext context, RenderGlassCanvas renderObject) {
@@ -33,7 +35,8 @@ class GlassCanvas extends LeafRenderObjectWidget {
       ..lens = lens
       ..cohesive = cohesive
       ..devicePixelRatio = MediaQuery.devicePixelRatioOf(context)
-      ..backdropId = GlassBackdropGroup.idOf(context);
+      ..backdropId = GlassBackdropGroup.idOf(context)
+      ..low = GlassTheme.of(context).quality == GlassQuality.low;
   }
 }
 
@@ -49,6 +52,16 @@ class RenderGlassCanvas extends RenderBox {
   set backdropId(int? value) {
     if (value == _backdropId) return;
     _backdropId = value;
+    markNeedsPaint();
+  }
+
+  /// Drawn at [GlassQuality.low].
+  bool get low => _low;
+  bool _low = false;
+  set low(bool value) {
+    if (value == _low) return;
+    _low = value;
+    _filter = null;
     markNeedsPaint();
   }
 
@@ -173,7 +186,7 @@ class RenderGlassCanvas extends RenderBox {
       _filterNear = near;
       _filterLate = late;
       final scale = math.sqrt(m[0] * m[0] + m[1] * m[1]);
-      _lens.write(_shader, origin: Offset(m[12], m[13]) * _dpr, pass: pass, dpr: _dpr * (scale > 0 ? scale : 1), near: near, late: late);
+      _lens.write(_shader, origin: Offset(m[12], m[13]) * _dpr, pass: pass, dpr: _dpr * (scale > 0 ? scale : 1), near: near, late: late, low: _low);
       _filter = ui.ImageFilter.shader(_shader);
     }
     if (sw != null) GlassStats.record(sw.elapsedMicroseconds, reused: same);
