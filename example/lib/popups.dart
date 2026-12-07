@@ -191,6 +191,66 @@ class DropdownScene extends StatelessWidget {
   }
 }
 
+/// The Popover demo (glass-popover-basic.tsx): "Remind me" unfolds into three times to pick, its
+/// control 200 px down a 420 px box, centred, as tool/compare/popup.mjs crops the site.
+class PopoverScene extends StatefulWidget {
+  const PopoverScene({super.key});
+
+  @override
+  State<PopoverScene> createState() => _PopoverSceneState();
+}
+
+class _PopoverSceneState extends State<PopoverScene> {
+  static const _times = [
+    ('hour', 'In an hour', Icons.alarm),
+    ('tonight', 'Tonight at 8', Icons.dark_mode_outlined),
+    ('tomorrow', 'Tomorrow morning', Icons.wb_twilight),
+  ];
+  String? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = _times.where((t) => t.$1 == _picked).map((t) => t.$2).firstOrNull ?? 'Remind me';
+    return _Stage(
+      child: SizedBox(
+        width: 420,
+        height: 460,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 200),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: DemoGrid(
+              centre: const Offset(72.5, 24),
+              child: GlassPopover(
+                icon: const Icon(Icons.alarm),
+                label: label,
+                children: [
+                  const GlassPopoverTitle('Remind me'),
+                  const GlassPopoverDescription('We will send one notification, then leave you alone.'),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: [
+                      for (final (id, text, icon) in _times)
+                        GlassPopoverClose(
+                          alignment: MainAxisAlignment.start,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          icon: Icon(icon),
+                          onPressed: () => setState(() => _picked = id),
+                          child: Text(text),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The page the popup demos sit on, the scene at the top-left, in Geist.
 class _Stage extends StatelessWidget {
   const _Stage({required this.child});

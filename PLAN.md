@@ -289,7 +289,16 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     first item. Compared with the site's three demos (`popup.mjs dropdown-menu`, 0, 1 and 5):
     within 2 levels (p95) at rest and open; at 250 ms the morph is a little behind the site's.
     Hugeicons are Material icons in the example.*
-21. **Popover** (`glass-popover.tsx`). The button lets go of its label and unfolds into the surface.
+21. ✅ **Popover** (`glass-popover.tsx`). The button lets go of its label and unfolds into the surface.
+    *Done: `GlassPopover` (label and icon on Button's glass; children in a 288 px surface,
+    radius 26, 16 px in, 12 apart) on `GlassPopup`'s morph from below, around the button or
+    from its edge; `GlassPopoverTitle`, `GlassPopoverDescription` (4 px under the title),
+    `GlassPopoverClose` quiet or solid (a press lights the glass, scales to 0.97, shuts it).
+    The label and its icon come back with the glass (`GlassPopupLabel`, any widget). A pointer
+    opens it on the surface, a key on the first close; Tab moves among its controls
+    (`GlassPopup.tabCloses: false`), Escape shuts it. Compared with the site (`popup.mjs
+    popover`): within 2 levels (p95) at rest and after a pick, about 10 open (the icons);
+    the unfolding keeps the site's shape, 15–25 ms behind it at 250 ms, where it grows fastest.*
 22. **Menu** (`glass-menu.tsx`). Submenus, checkbox and radio items, groups and shortcuts; it pours
     towards the side the menu lies on.
 23. **Dialog** (`glass-dialog.tsx`). A frosted pane that rises over a dimmed page and keeps the focus.

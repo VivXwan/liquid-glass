@@ -241,9 +241,19 @@ class GlassPopupText extends StatelessWidget {
   final TextStyle? style;
 
   @override
+  Widget build(BuildContext context) => GlassPopupLabel(child: Text(text, style: style));
+}
+
+/// Any part of a morphing control's label (an icon): it comes back with the glass, a [Text]
+/// letter by letter, anything else in one piece out of a soft blur.
+class GlassPopupLabel extends StatelessWidget {
+  const GlassPopupLabel({super.key, required this.child});
+  final Widget child;
+
+  @override
   Widget build(BuildContext context) {
     final turn = _LabelTurn.of(context);
-    return GlassSwap(turn: turn?.turn, tempo: turn?.tempo, child: Text(text, style: style));
+    return GlassSwap(turn: turn?.turn, tempo: turn?.tempo, child: child);
   }
 }
 
@@ -285,6 +295,7 @@ class GlassPopup extends StatefulWidget {
     this.itemCount = 0,
     this.focusIndex,
     this.focusItemOnPointer = true,
+    this.tabCloses = true,
     this.fill,
     this.enabled = true,
     this.tempo,
@@ -325,6 +336,9 @@ class GlassPopup extends StatefulWidget {
   /// select's does; false: the surface itself does, as a menu's, and an item lights once the
   /// pointer moves onto it or a key moves to it. Opened by a key an item always takes it.
   final bool focusItemOnPointer;
+
+  /// Tab shuts it, as a list's does; false: Tab moves among the surface's controls (a popover's).
+  final bool tabCloses;
 
   /// A control painted in its own colour: the glass takes it whole, and the surface follows it.
   final Color? fill;
@@ -1538,10 +1552,12 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
           }),
         },
         child: Shortcuts(
-          shortcuts: const {
-            SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
-            SingleActivator(LogicalKeyboardKey.tab): DismissIntent(),
-            SingleActivator(LogicalKeyboardKey.tab, shift: true): DismissIntent(),
+          shortcuts: {
+            const SingleActivator(LogicalKeyboardKey.escape): const DismissIntent(),
+            if (widget.tabCloses) ...const {
+              SingleActivator(LogicalKeyboardKey.tab): DismissIntent(),
+              SingleActivator(LogicalKeyboardKey.tab, shift: true): DismissIntent(),
+            },
           },
           child: Listener(
             onPointerDown: (e) {
