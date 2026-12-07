@@ -324,8 +324,9 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     (buttons sharing the width, stacked where narrow), `GlassDialogClose` quiet, solid (blue
     #0088FF, as the site) or destructive, closing with its value. `alert`: no closing from
     outside. Focus goes to the first control and stays in the pane. Compared with the site's
-    open pane: the same size, layout and tone. Not ported: the inline variant (a dialog inside
-    a frame), the alert demo's "Don't ask again" checkbox.*
+    open pane: the same size, layout and tone. Added later: the inline variant (`useRootNavigator:
+    false` opens it on a navigator around a frame; `dimListenable` lets the dim follow a slider),
+    the alert demo's "Don't ask again" (and its "You can't undo this."), and `shadows`.*
 24. ✅ **Search** (`glass-search.tsx`). Its layers bud off the empty field as droplets and melt back as you
     type; the field grows down into results (sync or async).
     *Done: `GlassSearch` (layers of items known up front or found later, `onAction` that may
@@ -477,17 +478,20 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     in slow motion. No counterpart on the site (it has no routes between screens).*
 33. ✅ **Tuner screen** in the example (after the site's `glass-tuner.tsx`): sliders for every look value,
     live, with the settings to copy out.
-    *Done: `SCENE=tuner` (Scenes: Tuner), the site's Card view: a `GlassCard` over stripes of
-    colour and a page of type (the Brihadaranyaka's Asato ma), beside the panel on a wide window
-    and above it on a phone. The site's four sections and 23 sliders with its ranges and steps
-    (frost, refraction, light, shadow; the shadow scales the card's own two layers), the bend
-    (radial, edge, bezel), the rim light following the cursor, and the colours per theme (tint
-    colour and cover, line colour, cover and width, rim shine), each slider with a way back to
-    its default; its presets (Today, Before 2.2.1, Glisse Regular and Default), reset all, light
-    and dark. Copy values puts the tuning on the clipboard as Dart, a `GlassCard(tint, blur,
-    shadows, optics: GlassOptics(…, dark: GlassDarkOptics(…)))`. Checked on macOS light and dark;
-    tests in example/test/tuner_test.dart. Not ported: the site's Lens view (Glisse's lens over a
-    picture) and Dialog view (the dialog's own tuning).*
+    *Done: `SCENE=tuner` (Scenes: Tuner), the site's three views under one panel. Lens: Glisse's
+    "As a lens", a round glass (tint 0.03, bezel bend) to drag over the site's picture of sky, sun,
+    clouds, hills, fine lines and type, kept inside it, lifted while held (6% larger, zoom +0.16,
+    rim shine 1, Glisse's 0.18 a frame), with its six sliders. Card: two stages over the Card demo's
+    sliding rows (its row and card faces now shared with the Card scene), today's card above and
+    the tuning below. Dialog: the real GlassDialog open in a frame over the site's article, with a
+    tuning of its own (the pane's glass) and its dim, closed with its buttons and opened again.
+    The site's sections, 23 sliders, ranges and steps, bend mode, cursor light, colours per theme
+    (a colour picker in a glass dialog, and alpha), border width, rim shine, presets (the card's
+    four, the dialog's three), each slider with a way back to its default, reset all, light and
+    dark. Copy values puts the view's settings on the clipboard as Dart (a GlassCard, a
+    GlassDialog with its dim, a GlassLayer lens); the Code fold shows it. Not ported: the site's
+    keeping of the tuning across reloads (localStorage). Along the way: a button's label wider
+    than the button is cut short and a checkbox's long label wraps, instead of overflowing.*
 
 ### Part G: performance, then release
 

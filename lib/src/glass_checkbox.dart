@@ -203,7 +203,8 @@ class _GlassCheckboxState extends State<GlassCheckbox> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
-        children: [control, ExcludeSemantics(child: text)],
+        // A label too long for the room wraps under itself.
+        children: [control, Flexible(child: ExcludeSemantics(child: text))],
       );
     }
     return Opacity(

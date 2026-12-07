@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -26,11 +27,17 @@ const _pane = GlassOptics(
 /// closed. A press outside or Escape closes it with null; an [alert] does not close from outside:
 /// only one of its own [GlassDialogClose]s, or Escape, answers it. Resolves to the value the
 /// dialog was closed with.
+///
+/// Inline (glass-dialog.tsx `inline`): with `useRootNavigator: false` the dialog opens on the
+/// nearest [Navigator], so a navigator around a frame keeps the pane and its dim inside the frame
+/// (take the system's insets off it with [MediaQuery.removePadding]). [dimListenable], if given,
+/// says the dim while the dialog is open, in place of [dim], so it can follow a slider.
 Future<T?> showGlassDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool alert = false,
   double dim = 0.3,
+  ValueListenable<double>? dimListenable,
   bool useRootNavigator = true,
   String? barrierLabel,
 }) {
@@ -39,6 +46,7 @@ Future<T?> showGlassDialog<T>({
       builder: builder,
       alert: alert,
       dim: dim.clamp(0.0, 1.0),
+      dimListenable: dimListenable,
       barrierLabel: barrierLabel ?? MaterialLocalizations.of(context).modalBarrierDismissLabel,
       capturedThemes: InheritedTheme.capture(from: context, to: Navigator.of(context, rootNavigator: useRootNavigator).context),
     ),
@@ -66,6 +74,7 @@ class _GlassDialogRoute<T> extends PopupRoute<T> {
     required this.builder,
     required this.alert,
     required this.dim,
+    this.dimListenable,
     required this.barrierLabel,
     required this.capturedThemes,
   });
@@ -73,6 +82,7 @@ class _GlassDialogRoute<T> extends PopupRoute<T> {
   final WidgetBuilder builder;
   final bool alert;
   final double dim;
+  final ValueListenable<double>? dimListenable;
   final CapturedThemes capturedThemes;
   final _pane = GlobalKey(debugLabel: 'GlassDialog pane');
 
@@ -119,8 +129,9 @@ class _GlassDialogRoute<T> extends PopupRoute<T> {
   Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return AnimatedBuilder(
-      animation: animation,
+      animation: Listenable.merge([animation, dimListenable]),
       builder: (context, child) {
+        final dim = (dimListenable?.value ?? this.dim).clamp(0.0, 1.0);
         final closing = animation.status == AnimationStatus.reverse;
         final ms = animation.value * 600;
         double fade, scale, shade;
@@ -240,7 +251,7 @@ class _FirstFocusState extends State<_FirstFocus> {
 /// (a [GlassDialogDescription] 6 px under the title, a [GlassDialogFooter] 26 px under the rest),
 /// a deeper shadow than a card's under it.
 class GlassDialog extends StatelessWidget {
-  const GlassDialog({super.key, required this.children, this.width = 448, this.tint, this.blur, this.optics, this.semanticLabel});
+  const GlassDialog({super.key, required this.children, this.width = 448, this.tint, this.blur, this.optics, this.shadows = shadow, this.semanticLabel});
 
   final List<Widget> children;
   final double width;
@@ -248,6 +259,9 @@ class GlassDialog extends StatelessWidget {
   /// Left out: the surface glass's 60% and 10.25 px.
   final double? tint, blur;
   final GlassOptics? optics;
+
+  /// The shadow under the pane, painted only outside it (default [shadow]).
+  final List<ShadowLayer> shadows;
   final String? semanticLabel;
 
   static const radius = 38.0;
@@ -273,7 +287,7 @@ class GlassDialog extends StatelessWidget {
       key: _PaneKey.of(context),
       constraints: BoxConstraints(maxWidth: width),
       child: CustomPaint(
-        painter: OuterShadow(_radius, Directionality.of(context), shadow),
+        painter: OuterShadow(_radius, Directionality.of(context), shadows),
         child: Semantics(
           scopesRoute: true,
           namesRoute: true,

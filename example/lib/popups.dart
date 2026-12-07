@@ -355,6 +355,9 @@ class _DialogSceneState extends State<DialogScene> {
   String _name = 'Spring launch';
   bool _emptied = false;
 
+  /// "Don't ask again", ticked on a trash that was then emptied: the next one empties at once.
+  bool _dontAsk = false;
+
   Future<void> _rename(BuildContext context) async {
     final field = TextEditingController(text: _name)..selection = TextSelection(baseOffset: 0, extentOffset: _name.length);
     final saved = await showGlassDialog<bool>(
@@ -378,16 +381,26 @@ class _DialogSceneState extends State<DialogScene> {
   }
 
   Future<void> _empty(BuildContext context) async {
+    if (_dontAsk) return setState(() => _emptied = true);
+    var tick = false;
     final sure = await showGlassDialog<bool>(
       context: context,
       alert: true,
-      builder: (context) => const GlassDialog(
+      builder: (context) => GlassDialog(
         width: 320,
         children: [
-          GlassDialogIcon(Icon(Icons.delete_outline)),
-          GlassDialogTitle('Empty the trash?'),
-          GlassDialogDescription('Three boards will be deleted for good. This cannot be undone.'),
-          GlassDialogFooter(
+          const GlassDialogIcon(Icon(Icons.delete_outline)),
+          const GlassDialogTitle('Empty the trash?'),
+          const GlassDialogDescription('Three boards will be deleted for good. You can\u2019t undo this.'),
+          StatefulBuilder(
+            builder: (context, setTick) => GlassCheckbox(
+              value: tick,
+              size: GlassCheckboxSize.sm,
+              onChanged: (v) => setTick(() => tick = v),
+              label: 'Don\u2019t ask again',
+            ),
+          ),
+          const GlassDialogFooter(
             children: [
               GlassDialogClose<bool>(value: false, child: Text('Cancel')),
               GlassDialogClose<bool>(value: true, variant: GlassDialogCloseVariant.solid, child: Text('Empty Trash')),
@@ -396,7 +409,12 @@ class _DialogSceneState extends State<DialogScene> {
         ],
       ),
     );
-    if (sure == true) setState(() => _emptied = true);
+    if (sure == true) {
+      setState(() {
+        _emptied = true;
+        _dontAsk = tick;
+      });
+    }
   }
 
   @override

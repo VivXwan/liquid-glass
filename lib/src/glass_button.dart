@@ -159,6 +159,7 @@ class _GlassButtonState extends State<GlassButton> {
           style: TextStyle(fontSize: size.fontSize, fontWeight: FontWeight.w600, color: fg, height: 1, letterSpacing: 0),
           maxLines: 1,
           softWrap: false,
+          overflow: TextOverflow.ellipsis,
           child: IconTheme.merge(
             data: IconThemeData(color: fg, size: size.iconSize),
             child: Row(
@@ -167,7 +168,8 @@ class _GlassButtonState extends State<GlassButton> {
               spacing: size.gap,
               children: [
                 if (icon != null && widget.iconPosition == GlassIconPosition.start) icon,
-                GlassSwap(tempo: widget.tempo, child: widget.child),
+                // A label wider than the button is cut short, not spilt.
+                Flexible(child: GlassSwap(tempo: widget.tempo, child: widget.child)),
                 if (icon != null && widget.iconPosition == GlassIconPosition.end) icon,
               ],
             ),
