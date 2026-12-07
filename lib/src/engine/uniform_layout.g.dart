@@ -80,6 +80,7 @@ abstract final class UniformLayout {
   static const uLateCount = 332;
   static const uDropCount = 333;
   static const uQuality = 334;
+  static const uSmooth = 335;
   static const uNear0 = 50;
   static const uNear1 = 54;
   static const uNear2 = 58;

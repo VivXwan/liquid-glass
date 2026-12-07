@@ -75,6 +75,7 @@ const _drag = String.fromEnvironment('DRAG');
 const _dragHold = int.fromEnvironment('DRAG_HOLD', defaultValue: 450);
 const _letGo = int.fromEnvironment('LET_GO', defaultValue: -1);
 const _statsMs = int.fromEnvironment('STATS_MS', defaultValue: 900);
+const _smooth = String.fromEnvironment('SMOOTH');
 const _scrollMs = int.fromEnvironment('SCROLL_MS', defaultValue: 800);
 const _frames = int.fromEnvironment('FRAMES', defaultValue: -1);
 const _hover = String.fromEnvironment('HOVER');
@@ -147,7 +148,13 @@ class DemoApp extends StatelessWidget {
           brightness: b,
           scaffoldBackgroundColor: b == Brightness.dark ? const Color(0xFF121315) : const Color(0xFFFAFAFA),
           useMaterial3: true,
-          extensions: [if (_quality == 'low') const GlassTheme(quality: GlassQuality.low)],
+          // QUALITY=low, SMOOTH=0..1 (captures): the theme's quality and corner smoothing.
+          extensions: [
+            GlassTheme(
+              quality: _quality == 'low' ? GlassQuality.low : GlassQuality.full,
+              optics: _smooth.isEmpty ? const GlassOptics() : GlassOptics(cornerSmoothing: double.parse(_smooth)),
+            ),
+          ],
         );
     return ValueListenableBuilder(
       valueListenable: appMode,

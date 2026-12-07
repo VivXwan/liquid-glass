@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'engine/outer_shadow.dart';
 import 'glass_layer.dart';
+import 'engine/corners.dart';
 import 'glass_optics.dart';
+import 'glass_theme.dart';
 import 'glass_scope.dart';
 
 /// A card of liquid glass (glass-card.tsx). Your content sits on it; its face frosts and tints
@@ -134,7 +136,7 @@ class GlassCard extends StatelessWidget {
         swell: false,
         borderRadius: borderRadius,
         optics: glass,
-        fallback: material == GlassMaterial.clear ? _Fallback(radius: borderRadius, dark: dark, cover: cover, blur: blur) : null,
+        fallback: material == GlassMaterial.clear ? _Fallback(radius: borderRadius, dark: dark, cover: cover, blur: blur, smoothing: GlassTheme.of(context).optics.merge(glass).cornerSmoothing ?? 0) : null,
         child: Builder(
           builder: (context) {
             final ink = GlassTone.of(context) == GlassTone.dark ? Colors.white : const Color(0xFF171717);
@@ -155,8 +157,9 @@ class GlassCard extends StatelessWidget {
 /// The card where glass is not drawn (its CSS look): a white cover at the tint (dark grey on a
 /// dark page, with a white line at 45%) over the backdrop blurred and 1.5 times as saturated.
 class _Fallback extends StatelessWidget {
-  const _Fallback({required this.radius, required this.dark, required this.cover, required this.blur});
+  const _Fallback({required this.radius, required this.dark, required this.cover, required this.blur, this.smoothing = 0});
   final BorderRadius radius;
+  final double smoothing;
   final bool dark;
   final double cover, blur;
 
@@ -169,15 +172,17 @@ class _Fallback extends StatelessWidget {
       r, g, b + s, 0, 0,
       0, 0, 0, 1, 0,
     ]);
-    return ClipRRect(
-      borderRadius: radius,
+    return clipGlass(
+      radius: radius,
+      smoothing: smoothing,
       child: BackdropFilter(
         filter: blur > 0 ? ui.ImageFilter.compose(outer: saturate, inner: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur)) : saturate,
         child: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: glassFill(
             color: (dark ? GlassCard.darkColor : Colors.white).withValues(alpha: cover),
-            borderRadius: radius,
-            border: Border.all(color: dark ? GlassCard.darkBorder : const Color(0x00000000)),
+            radius: radius,
+            line: dark ? GlassCard.darkBorder : const Color(0x00000000),
+            smoothing: smoothing,
           ),
         ),
       ),

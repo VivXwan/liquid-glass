@@ -96,6 +96,22 @@ vec3 bent(vec2 p, vec2 bend, float split, float lod) {
     backdrop(toUv(p + bend * (1.0 - split)), lod).b);
 }
 float roundRect(vec2 p, vec2 b, float r) {
+  if (uSmooth > 0.0) {
+    // Continuous corners (uSmooth 1: Apple's): a superellipse whose curve starts further from
+    // the corner and eases into the sides; at 0 it is the circle's arc.
+    // As Apple's: the smoothing gives way where the sides have no room for it, so a capsule
+    // stays a capsule.
+    float m = min(b.x, b.y);
+    float s = r > 0.0 ? clamp((m / r - 1.0) / 0.528665, 0.0, uSmooth) : 0.0;
+    float a = min(r * (1.0 + 0.528665 * s), m);
+    vec2 q = abs(p) - (b - a);
+    if (q.x <= 0.0 || q.y <= 0.0 || a <= 0.0) return max(abs(p.x) - b.x, abs(p.y) - b.y);
+    float n = 2.0 + 1.26 * s;
+    vec2 u = q / a;
+    float norm = pow(pow(u.x, n) + pow(u.y, n), 1.0 / n);
+    vec2 g = pow(u / max(norm, 1e-4), vec2(n - 1.0));
+    return (norm - 1.0) * a / max(length(g), 1e-3);
+  }
   vec2 q = abs(p) - b + r;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }

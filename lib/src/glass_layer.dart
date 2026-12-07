@@ -16,6 +16,7 @@ import 'engine/outer_shadow.dart';
 import 'engine/pull.dart';
 import 'engine/render_glass.dart';
 import 'engine/spring.dart';
+import 'engine/corners.dart';
 import 'glass_optics.dart';
 import 'glass_scope.dart';
 import 'glass_theme.dart';
@@ -659,6 +660,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
                                       color: widget.color,
                                       border: widget.borderColor,
                                       radius: widget.borderRadius,
+                                      smoothing: (identical(GlassTheme.of(context).optics, GlassTheme.clear.optics) ? widget.optics : GlassTheme.of(context).optics.merge(widget.optics)).cornerSmoothing ?? 0,
                                     )
                               : _canvas(program, c.biggest, surface, clear, darkGlass);
                         },
@@ -919,6 +921,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
         bendDepth: o.bendDepth ?? 1,
         saturation: o.saturation ?? 1,
         frostEdge: o.frostEdge ?? 1,
+        cornerSmoothing: o.cornerSmoothing ?? 0,
       ),
       color: color,
       surface: surface,
@@ -962,8 +965,9 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
         if (preBlur)
           Positioned.fromRect(
             rect: Rect.fromCenter(center: Offset(w / 2, h / 2), width: 2 * bw, height: 2 * bh),
-            child: ClipRRect(
-              borderRadius: corners == null
+            child: clipGlass(
+              smoothing: o.cornerSmoothing ?? 0,
+              radius: corners == null
                   ? BorderRadius.circular(fit(radius))
                   : BorderRadius.only(
                       topLeft: Radius.circular(fit(corners[0])),
@@ -1099,7 +1103,8 @@ class _RenderSizeReporter extends RenderProxyBox with GlassHostBox {
 /// white frost over a 12 px blur with a faint line and Tailwind's `shadow-sm`, lighter on a dark
 /// page; tinted glass is its colour, with its line.
 class _Fallback extends StatelessWidget {
-  const _Fallback({required this.material, this.color, this.border, this.radius});
+  const _Fallback({required this.material, this.color, this.border, this.radius, this.smoothing = 0});
+  final double smoothing;
   final GlassMaterial material;
   final Color? color;
   final Color? border;
@@ -1110,25 +1115,23 @@ class _Fallback extends StatelessWidget {
     final r = radius ?? BorderRadius.circular(999);
     if (material == GlassMaterial.tinted) {
       return DecoratedBox(
-        decoration: BoxDecoration(
-          color: color ?? const Color(0xFF155DFC),
-          borderRadius: r,
-          border: border != null && border!.a > 0 ? Border.all(color: border!) : null,
-        ),
+        decoration: glassFill(color: color ?? const Color(0xFF155DFC), radius: r, line: border != null && border!.a > 0 ? border : null, smoothing: smoothing),
       );
     }
     final dark = ThemeData.estimateBrightnessForColor(GlassScope.surfaceOf(context)) == Brightness.dark;
     return CustomPaint(
       painter: OuterShadow(r, Directionality.maybeOf(context) ?? TextDirection.ltr, _shadowSm),
-      child: ClipRRect(
-        borderRadius: r,
+      child: clipGlass(
+        radius: r,
+        smoothing: smoothing,
         child: BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
           child: DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: glassFill(
               color: dark ? Colors.white.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.6),
-              borderRadius: r,
-              border: Border.all(color: dark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.1)),
+              radius: r,
+              line: dark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.1),
+              smoothing: smoothing,
             ),
           ),
         ),

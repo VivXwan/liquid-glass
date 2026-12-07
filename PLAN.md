@@ -670,6 +670,15 @@ motion; tests; a gallery entry and a demo screen; one commit.
     copy has settled back. Demo: "Context menu" (SCENE=context, OPEN=n to open the nth card's).*
 42. **Corners as Apple draws them.** `GlassOptics(cornerSmoothing:)`: a squircle in place of the
     round corner, in the shader's shape and in the plain look and its clips (`ClipRSuperellipse`).
+    ✅ *Done: `GlassOptics.cornerSmoothing` (0–1; merged, compared, through the theme) reaches the
+    shader as `uSmooth`. There `roundRect` draws a superellipse corner: at s the curve starts
+    r × (1 + 0.53 s) from the corner, exponent 2 + 1.26 s (at 1, the continuous corner the wave
+    shader already draws for iOS's screen; at 0, exactly the circle's arc). The smoothing gives
+    way where the sides have no room for it, so capsules stay capsules, as Apple's do. The frost
+    pre-blur's clip, the plain looks of `GlassLayer`, `GlassCard` and `GlassShape` clip with
+    `ClipRSuperellipse` and fill with `RoundedSuperellipseBorder` when it is set (Flutter's
+    superellipse is Apple's at full smoothing, whatever the amount). `GlassTheme.ios` turns it on.
+    Glass this one melts into shares its smoothing. Captures: SMOOTH=0..1.*
 43. **Text that reads on any backdrop (`GlassVibrantText`).** Its ink chosen per pixel from what
     lies behind it, dark over light and light over dark, as Apple's labels on glass.
 44. **Adaptive quality.** `GlassQuality.adaptive`: full until frames run late while glass is

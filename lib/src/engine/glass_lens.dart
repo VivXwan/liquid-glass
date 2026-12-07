@@ -74,8 +74,12 @@ class GlassTune {
     this.bendDepth = 1,
     this.saturation = 1,
     this.frostEdge = 1,
+    this.cornerSmoothing = 0,
   });
   final double rim, rimWidth, fresnel, inner, reflection, caustic, mirror, bendCurve, bendDepth, saturation, frostEdge;
+
+  /// Round corners (0) to Apple's continuous ones (1).
+  final double cornerSmoothing;
 }
 
 /// One frame of one glass shape (engine.ts `GlassLens`). Lengths are logical px on screen;
@@ -357,6 +361,7 @@ class GlassLens {
     set(UniformLayout.uPreBlur, [r?.preBlurred == true ? frosted : 0]);
     set(UniformLayout.uFrostMix, [clamp01(r?.blurMix ?? 1)]);
     set(UniformLayout.uFrostEdge, [math.max(0.05, tune.frostEdge)]);
+    set(UniformLayout.uSmooth, [clamp01(tune.cornerSmoothing)]);
     set(UniformLayout.uSaturation, [math.max(0.0, tune.saturation)]);
     set(UniformLayout.uBendCurve, [math.max(0.05, tune.bendCurve)]);
     set(UniformLayout.uEdgeBand, [0.35 * math.max(0.05, tune.bendDepth)]);

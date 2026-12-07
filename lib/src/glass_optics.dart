@@ -83,6 +83,7 @@ class GlassOptics {
     this.shadowSoftness,
     this.shadowOffset,
     this.shadowFlush = false,
+    this.cornerSmoothing,
     this.dark,
   });
 
@@ -164,6 +165,12 @@ class GlassOptics {
   /// The drop shadow begins right at the glass's edge, as a card's does.
   final bool shadowFlush;
 
+  /// How far the corners are smoothed from round into a squircle, as Apple draws them (0–1,
+  /// default 0: round). At 1 the curve starts about 1.5 × the radius from the corner and eases
+  /// into the sides with no jump in curvature; the glass's shape, its frost and the plain look's
+  /// clips all follow it.
+  final double? cornerSmoothing;
+
   /// Dark glass (on a dark page): what differs.
   final GlassDarkOptics? dark;
 
@@ -206,6 +213,7 @@ class GlassOptics {
       shadowSoftness: other.shadowSoftness ?? shadowSoftness,
       shadowOffset: other.shadowOffset ?? shadowOffset,
       shadowFlush: other.shadowFlush || shadowFlush,
+      cornerSmoothing: other.cornerSmoothing ?? cornerSmoothing,
       dark: d == null || od == null
           ? od ?? d
           : GlassDarkOptics(
@@ -252,6 +260,7 @@ class GlassOptics {
       other.shadowSoftness == shadowSoftness &&
       other.shadowOffset == shadowOffset &&
       other.shadowFlush == shadowFlush &&
+      other.cornerSmoothing == cornerSmoothing &&
       other.dark == dark;
 
   @override
@@ -259,6 +268,6 @@ class GlassOptics {
         tintColor, borderColor, borderWidth, outlineColor, outlineWidth, frostMix, frostEdge, saturation,
         clearBlur, clearBlurEdge, refraction, bendMode, bendDepth, bendCurve, dispersion, magnify, zoom,
         rimShine, light, rim, rimWidth, bevel, fresnel, inner, reflection, caustic, mirror, cursorLight,
-        shadow, shadowSoftness, shadowOffset, shadowFlush, dark,
+        shadow, shadowSoftness, shadowOffset, shadowFlush, cornerSmoothing, dark,
       ]);
 }

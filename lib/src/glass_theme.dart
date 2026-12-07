@@ -68,7 +68,7 @@ class GlassTheme extends ThemeExtension<GlassTheme> {
   /// Near Apple's Liquid Glass: a rounded bezel that bends the page in at the rim with its colours
   /// split, a lit rim, and the middle a touch larger.
   static const ios = GlassTheme(
-    optics: GlassOptics(bendMode: GlassBendMode.bezel, bendDepth: 0.45, refraction: 2, dispersion: 0.6, zoom: 1.04, rimShine: 0.6, saturation: 1.3),
+    optics: GlassOptics(bendMode: GlassBendMode.bezel, bendDepth: 0.45, refraction: 2, dispersion: 0.6, zoom: 1.04, rimShine: 0.6, saturation: 1.3, cornerSmoothing: 1),
   );
 
   /// The theme at [context], or [clear] where none is set.

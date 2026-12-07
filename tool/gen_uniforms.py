@@ -31,7 +31,7 @@ UNIFORMS = [
     ("uGlow", 4), ("uGlowHalo", 2), ("uGlowBlob", 1), ("uLight", 4),
     ("uBlobMat", 4), ("uBlobLine", 4), ("uBlobLook", 4),
     ("uReach", 1), ("uMirror", 4), ("uSeen", 4), ("uBounce", 2), ("uFall", 1), ("uSoft", 1), ("uUnder", 2),
-    ("uNearCount", 1), ("uNearFade", 1), ("uLateCount", 1), ("uDropCount", 1), ("uQuality", 1),
+    ("uNearCount", 1), ("uNearFade", 1), ("uLateCount", 1), ("uDropCount", 1), ("uQuality", 1), ("uSmooth", 1),
 ]
 
 # Uniform arrays, which Flutter shaders cannot declare: each is COUNT numbered values (uNear0 ...),

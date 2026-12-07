@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'engine/constants.dart';
+import 'engine/corners.dart';
 import 'engine/glass_lens.dart';
 import 'engine/glass_program.dart';
 import 'engine/render_glass.dart';
@@ -75,7 +76,7 @@ class GlassShape extends StatelessWidget {
     final theme = GlassTheme.of(context);
     final o = identical(theme.optics, GlassTheme.clear.optics) ? optics : theme.optics.merge(optics);
     final Widget glass = program == null
-        ? _Plain(body: body, radius: radius, blob: blob, surface: surface)
+        ? _Plain(body: body, radius: radius, blob: blob, surface: surface, smoothing: o.cornerSmoothing ?? 0)
         : LayoutBuilder(
             builder: (context, box) => GlassCanvas(
               program: program,
@@ -138,6 +139,7 @@ class GlassShape extends StatelessWidget {
         bendDepth: o.bendDepth ?? 1,
         saturation: o.saturation ?? 1,
         frostEdge: o.frostEdge ?? 1,
+        cornerSmoothing: o.cornerSmoothing ?? 0,
       ),
       color: color,
       surface: surface,
@@ -158,7 +160,8 @@ class GlassShape extends StatelessWidget {
 
 /// The plain look: the body and the blob filled as glass is where it cannot be drawn.
 class _Plain extends StatelessWidget {
-  const _Plain({required this.body, required this.radius, required this.blob, required this.surface});
+  const _Plain({required this.body, required this.radius, required this.blob, required this.surface, required this.smoothing});
+  final double smoothing;
   final Rect body;
   final double? radius;
   final GlassShapeBlob? blob;
@@ -167,10 +170,11 @@ class _Plain extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = ThemeData.estimateBrightnessForColor(surface) == Brightness.dark;
-    BoxDecoration look(Rect r, double? radius) => BoxDecoration(
+    Decoration look(Rect r, double? radius) => glassFill(
           color: dark ? Colors.white.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(math.min(radius ?? r.shortestSide / 2, r.shortestSide / 2)),
-          border: Border.all(color: dark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.1)),
+          radius: BorderRadius.circular(math.min(radius ?? r.shortestSide / 2, r.shortestSide / 2)),
+          line: dark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.1),
+          smoothing: smoothing,
         );
     final b = blob;
     return Stack(
