@@ -489,8 +489,8 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     (a colour picker in a glass dialog, and alpha), border width, rim shine, presets (the card's
     four, the dialog's three), each slider with a way back to its default, reset all, light and
     dark. Copy values puts the view's settings on the clipboard as Dart (a GlassCard, a
-    GlassDialog with its dim, a GlassLayer lens); the Code fold shows it. Not ported: the site's
-    keeping of the tuning across reloads (localStorage). Along the way: a button's label wider
+    GlassDialog with its dim, a GlassLayer lens); the Code fold shows it. The tuning is kept across
+    launches (L8 below). Along the way: a button's label wider
     than the button is cut short and a checkbox's long label wraps, instead of overflowing.*
 
 ### Left over from earlier steps
@@ -505,7 +505,12 @@ Found going back over parts D to F against the original; each done as a step of 
 - L5. **Sweep `pullPage`**: a slide's pull leans the page in before its sweep.
 - L6. **Sweep's lean cut**: the lean is cut to the old page as the sweep crosses it.
 - L7. **Rim reflection of later glass**: a rim also mirrors glass painted after it.
-- L8. **Tuner keeps its tuning** across launches (the site's localStorage).
+- L8. ✅ **Tuner keeps its tuning** across launches (the site's localStorage).
+  *Done: the card's tuning, the dialog's with its dim, the lens's and the view are kept under the
+  site's keys (`shared_preferences`, in the example only), written 300 ms after the last change and
+  read as the tuner opens, laid over the defaults as the site's `merged` does (unknown or broken
+  values are left at the default; the lens's are kept in range). A capture that sets TUNE_* reads
+  and writes nothing, so captures stay the same.*
 - L9. ✅ **Dialog `initialFocus="none"`** for the tuner's inline dialog.
   *Done: `showGlassDialog(focusFirst: false)` leaves the focus where it was (the default still puts
   it on the pane's first control); the tuner's dialog uses it, as the site's does.*

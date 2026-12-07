@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable, mapEquals;
@@ -5,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'card.dart';
 
@@ -15,8 +18,9 @@ import 'card.dart';
 // * Dialog: the real GlassDialog, open inside a frame over a page of text, with a tuning of its own
 //   and its dim.
 // Sections, ranges, steps, defaults and presets are the site's; colours are kept per theme. Copy
-// values puts the view's settings on the clipboard as Dart. TUNE_VIEW=lens|card|dialog,
-// TUNE_DARK and TUNE_PRESET for captures.
+// values puts the view's settings on the clipboard as Dart. The tuning of each view, the dialog's
+// dim and the view are kept across launches (the site's localStorage), unless a capture sets them:
+// TUNE_VIEW=lens|card|dialog, TUNE_DARK and TUNE_PRESET.
 
 class _Tone {
   const _Tone(this.tint, this.tintAlpha, this.border, this.borderAlpha, this.shine);
@@ -47,6 +51,48 @@ class _Tuning {
 
   @override
   int get hashCode => Object.hash(light, dark, bendMode, cursorLight);
+
+  Map<String, Object> toJson() => {
+        'light': _toneJson(light),
+        'dark': _toneJson(dark),
+        'values': values,
+        'bendMode': bendMode.name,
+        'cursorLight': cursorLight,
+      };
+
+  /// [base] with what [json] says over it: anything missing, unknown or of the wrong kind is
+  /// left as [base] has it (the site's `merged`).
+  static _Tuning merged(_Tuning base, Object? json) {
+    if (json is! Map) return base;
+    final values = json['values'];
+    if (values is Map) {
+      for (final key in base.values.keys) {
+        final v = values[key];
+        if (v is num && v.isFinite) base.values[key] = v.toDouble();
+      }
+    }
+    base.light = _toneOf(base.light, json['light']);
+    base.dark = _toneOf(base.dark, json['dark']);
+    base.bendMode = GlassBendMode.values.firstWhere((m) => m.name == json['bendMode'], orElse: () => base.bendMode);
+    if (json['cursorLight'] is bool) base.cursorLight = json['cursorLight'] as bool;
+    return base;
+  }
+}
+
+Map<String, Object> _toneJson(_Tone t) =>
+    {'tint': t.tint.toARGB32(), 'tintAlpha': t.tintAlpha, 'border': t.border.toARGB32(), 'borderAlpha': t.borderAlpha, 'shine': t.shine};
+
+_Tone _toneOf(_Tone base, Object? json) {
+  if (json is! Map) return base;
+  Color? colour(Object? v) => v is int ? Color(v) : null;
+  double? number(Object? v) => v is num && v.isFinite ? v.toDouble() : null;
+  return base.copyWith(
+    tint: colour(json['tint']),
+    tintAlpha: number(json['tintAlpha']),
+    border: colour(json['border']),
+    borderAlpha: number(json['borderAlpha']),
+    shine: number(json['shine']),
+  );
 }
 
 /// Today's look: what GlassCard draws with no tuning (DEFAULTS).
@@ -363,8 +409,82 @@ class _TunerSceneState extends State<TunerScene> {
   /// The dialog's look, for the open pane (it lives on a route of its own).
   final _dialogLook = ValueNotifier<_Look?>(null);
 
+  // Where the tuning is kept between launches (the site's keys).
+  static const _store = 'glass-tuner', _dialogStore = 'glass-tuner-dialog', _lensStore = 'glass-tuner-lens', _viewStore = 'glass-tuner-view';
+
+  /// A capture says what it shows: nothing kept is read then, nor written.
+  static const _captured = bool.hasEnvironment('TUNE_VIEW') || bool.hasEnvironment('TUNE_PRESET') || bool.hasEnvironment('TUNE_DARK');
+  Timer? _saving;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_captured) _load();
+  }
+
+  Future<void> _load() async {
+    final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } on Object {
+      return; // No store here: every launch starts from the defaults.
+    }
+    if (!mounted) return;
+    Object? read(String key) {
+      try {
+        final raw = prefs.getString(key);
+        return raw == null ? null : jsonDecode(raw);
+      } on FormatException {
+        return null;
+      }
+    }
+
+    setState(() {
+      _card = _Tuning.merged(_today(), read(_store));
+      final dialog = read(_dialogStore);
+      _dialog = _Tuning.merged(_pane(), dialog);
+      if (dialog is Map && dialog['dim'] is num) _dimNow.value = (dialog['dim'] as num).toDouble().clamp(0.0, 1.0);
+      final lens = read(_lensStore);
+      if (lens is Map) {
+        _lens = {
+          for (final (key, _, min, max, _, home, _) in _lensSpecs) key: lens[key] is num ? (lens[key] as num).toDouble().clamp(min, max) : home,
+        };
+      }
+      _view = _View.values.firstWhere((v) => v.name == prefs.getString(_viewStore), orElse: () => _view);
+    });
+  }
+
+  /// Kept a moment after the last change, so a drag writes once.
+  void _save() {
+    if (_captured) return;
+    _saving?.cancel();
+    _saving = Timer(const Duration(milliseconds: 300), _write);
+  }
+
+  Future<void> _write() async {
+    // Read now: this may run as the scene goes.
+    final kept = {
+      _store: jsonEncode(_card.toJson()),
+      _dialogStore: jsonEncode({..._dialog.toJson(), 'dim': _dimNow.value}),
+      _lensStore: jsonEncode(_lens),
+      _viewStore: _view.name,
+    };
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final MapEntry(:key, :value) in kept.entries) {
+        await prefs.setString(key, value);
+      }
+    } on Object {
+      // No store here.
+    }
+  }
+
   @override
   void dispose() {
+    if (_saving?.isActive ?? false) {
+      _saving!.cancel();
+      _write();
+    }
     _dimNow.dispose();
     _dialogLook.dispose();
     super.dispose();
@@ -376,10 +496,13 @@ class _TunerSceneState extends State<TunerScene> {
   _Tuning get _base => _view == _View.dialog ? _pane() : _today();
   List<(String, _Tuning Function())> get _presets => _view == _View.dialog ? _dialogPresets : _cardPresets;
 
-  void _set(VoidCallback change) => setState(() {
-        change();
-        _copied = false;
-      });
+  void _set(VoidCallback change) {
+    setState(() {
+      change();
+      _copied = false;
+    });
+    _save();
+  }
 
   String get _code => switch (_view) {
         _View.lens => _lensCode(_lens),
@@ -587,6 +710,7 @@ class _TunerSceneState extends State<TunerScene> {
                   onChanged: (v) {
                     _dimNow.value = v;
                     setState(() => _copied = false);
+                    _save();
                   },
                 ),
               ),

@@ -3,9 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 import 'package:liquid_glass_ui_example/tuner.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() => GlassLayer.debugAssumeDrawn = true);
+  setUp(() {
+    SharedPreferences.resetStatic();
+    SharedPreferences.setMockInitialValues({});
+  });
   tearDown(() => GlassLayer.debugAssumeDrawn = false);
 
   late String? copied;
@@ -25,6 +30,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: TunerScene()));
     await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
     if (view != 'Lens') {
       await tester.tap(find.text(view));
       await tester.pump(const Duration(milliseconds: 600));
@@ -143,5 +149,38 @@ void main() {
     await tester.tap(find.text('Open the dialog'));
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Publish this article?'), findsOneWidget);
+  });
+
+  testWidgets('the tuning is kept across launches: read as it opens, written after a change', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'glass-tuner': '{"values": {"saturation": 2.0, "nonsense": 9}, "light": {"tintAlpha": 0.4}, "bendMode": "bezel"}',
+      'glass-tuner-dialog': '{"dim": 0.55}',
+      'glass-tuner-lens': '{"size": 200, "zoom": 99}',
+      'glass-tuner-view': 'card',
+    });
+    await open(tester);
+    // Opened on the card it was left on, with its tuning; what is not known is left alone.
+    GlassCard after() => tester.widget<GlassCard>(find.byType(GlassCard).at(2));
+    expect(after().optics!.saturation, 2.0);
+    expect(after().optics!.bendMode, GlassBendMode.bezel);
+    expect(after().tint, 0.4);
+    await tester.tap(find.text('Lens'));
+    await tester.pump(const Duration(milliseconds: 600));
+    final lens = find.byWidgetPredicate((w) => w is GlassLayer && w.tint == 0.03);
+    expect(tester.getSize(lens).width, 200);
+    await tester.tap(find.text('Dialog'));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.tap(find.text('Copy values'));
+    await tester.pump();
+    expect(copied, startsWith('// showGlassDialog(context: context, dim: 0.55,'));
+    await tester.pump(const Duration(seconds: 2));
+
+    // A change is written a moment later.
+    await slideToEnd(tester, 'Frosted radius');
+    await tester.pump(const Duration(milliseconds: 400));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('glass-tuner-view'), 'dialog');
+    expect(prefs.getString('glass-tuner-dialog'), contains('"frostedRadius":40.0'));
+    expect(prefs.getString('glass-tuner-lens'), contains('"zoom":2.0'));
   });
 }
