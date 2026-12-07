@@ -52,6 +52,12 @@ class _Page extends StatelessWidget {
       );
 }
 
+/// Whether the page under [context] is dark, and its ink and quieter ink (neutral-900 and -600,
+/// or white and neutral-400).
+bool _dark(BuildContext context) => ThemeData.estimateBrightnessForColor(GlassScope.surfaceOf(context)) == Brightness.dark;
+Color _ink(BuildContext context) => _dark(context) ? Colors.white : const Color(0xFF171717);
+Color _quiet(BuildContext context) => _dark(context) ? const Color(0xFFA3A3A3) : const Color(0xFF525252);
+
 // The wave's four colours, from the back of it to its front: deep, vivid, light, pale.
 const _green = [Color(0xFF009646), Color(0xFF35BA00), Color(0xFF8CEB5A), Color(0xFFC4FF78)];
 
@@ -68,7 +74,7 @@ class _OfferState extends State<_Offer> {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF171717);
+    final ink = _ink(context), quiet = _quiet(context), dark = _dark(context);
     return _Page(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -78,15 +84,16 @@ class _OfferState extends State<_Offer> {
             height: 40,
             child: Align(
               alignment: Alignment.bottomCenter,
-              child: Text(_offered ? 'Offered' : '₹501', style: const TextStyle(fontSize: 36, height: 40 / 36, fontWeight: FontWeight.w600, letterSpacing: -0.9, color: ink)),
+              child: Text(_offered ? 'Offered' : '₹501', style: TextStyle(fontSize: 36, height: 40 / 36, fontWeight: FontWeight.w600, letterSpacing: -0.9, color: ink)),
             ),
           ),
           GlassActionButton(
             resetKey: _again,
             size: GlassActionButtonSize.lg,
             material: GlassMaterial.tinted,
+            // Dark ink on the light page, white on the dark one; green once it is offered.
             color: _offered ? const Color(0xFF30D158) : ink,
-            foregroundColor: _offered ? const Color(0xFF0A0A0A) : Colors.white,
+            foregroundColor: _offered || dark ? const Color(0xFF0A0A0A) : Colors.white,
             pendingLabel: const Text('Offering'),
             successLabel: const Text('Offered'),
             icon: const Icon(Icons.arrow_upward_rounded),
@@ -102,9 +109,9 @@ class _OfferState extends State<_Offer> {
                       _offered = false;
                       _again++;
                     }),
-                    child: const Text('Back to the offering', style: TextStyle(fontSize: 14, color: Color(0xFF525252), decoration: TextDecoration.underline)),
+                    child: Text('Back to the offering', style: TextStyle(fontSize: 14, color: quiet, decoration: TextDecoration.underline, decorationColor: quiet)),
                   )
-                : const Text('Annadanam at the temple, Sunday at 08:00', style: TextStyle(fontSize: 14, color: Color(0xFF525252))),
+                : Text('Annadanam at the temple, Sunday at 08:00', style: TextStyle(fontSize: 14, color: quiet)),
           ),
         ],
       ),
@@ -160,8 +167,7 @@ class _OptionsState extends State<_Options> {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF171717);
-    const quiet = Color(0xFF525252);
+    final ink = _ink(context), quiet = _quiet(context), dark = _dark(context);
     final verse = _verses[_turned ? 1 : 0];
     return _Page(
       rows: 9,
@@ -194,10 +200,10 @@ class _OptionsState extends State<_Options> {
                     height: 28,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: identical(colors, _colors) ? ink : const Color(0x0D000000),
+                      color: identical(colors, _colors) ? ink : (dark ? const Color(0x14FFFFFF) : const Color(0x0D000000)),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Text(name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: identical(colors, _colors) ? Colors.white : quiet)),
+                    child: Text(name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: identical(colors, _colors) ? (dark ? const Color(0xFF171717) : Colors.white) : quiet)),
                   ),
                 ),
             ],
@@ -219,8 +225,8 @@ class _OptionsState extends State<_Options> {
           Column(
             spacing: 6,
             children: [
-              Text(verse.$1, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ink)),
-              Text(verse.$2, style: const TextStyle(fontSize: 14, color: quiet)),
+              Text(verse.$1, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ink)),
+              Text(verse.$2, style: TextStyle(fontSize: 14, color: quiet)),
             ],
           ),
         ],
@@ -242,8 +248,8 @@ class _Verse extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 16,
         children: [
-          Text(verse.$1, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -0.6, color: Color(0xFF171717))),
-          Text(verse.$2, style: const TextStyle(fontSize: 16, color: Color(0xFF525252))),
+          Text(verse.$1, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -0.6, color: _ink(context))),
+          Text(verse.$2, style: TextStyle(fontSize: 16, color: _quiet(context))),
           const SizedBox(height: 8),
           Builder(
             builder: (button) => GlassButton(

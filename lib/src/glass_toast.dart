@@ -15,6 +15,7 @@ import 'glass_layer.dart';
 import 'glass_optics.dart';
 import 'glass_page_ripple.dart';
 import 'glass_popup.dart' show GlassSurfaceGlass;
+import 'glass_scope.dart';
 
 /// What a toast says it is: its icon, and how it is announced (an error at once).
 enum GlassToastType { plain, success, info, warning, error, loading }
@@ -1188,7 +1189,8 @@ class _CornerState extends State<_Corner> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = GlassTone.of(context) == GlassTone.dark;
+    // (It sits on the toast's corner, outside its glass: the page's tone where there is no glass's.)
+    final dark = (GlassTone.of(context) ?? (ThemeData.estimateBrightnessForColor(GlassScope.surfaceOf(context)) == Brightness.dark ? GlassTone.dark : GlassTone.light)) == GlassTone.dark;
     return Semantics(
       container: true,
       button: true,
@@ -1580,7 +1582,8 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = side == GlassToastSide.top;
-    final ink = ThemeData.estimateBrightnessForColor(Theme.of(context).scaffoldBackgroundColor) == Brightness.dark ? Colors.white : const Color(0xFF171717);
+    // The page's own ink: the header lies on the page, not on glass.
+    final ink = ThemeData.estimateBrightnessForColor(GlassScope.surfaceOf(context)) == Brightness.dark ? Colors.white : const Color(0xFF171717);
     const squares = _layers * (_layers + 1) * (2 * _layers + 1) / 6;
     final most = math.max(0.0, blur * _peak);
     final frost = [

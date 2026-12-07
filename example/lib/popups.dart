@@ -535,17 +535,21 @@ class Stage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = const bool.fromEnvironment('DARK');
+    // DARK for a capture; in the gallery, its own light or dark.
+    final dark = const bool.fromEnvironment('DARK') || Theme.of(context).brightness == Brightness.dark;
     final page = dark ? const Color(0xFF0A0A0A) : _page;
     return GlassScope(
       surface: page,
       reduceTransparency: const bool.fromEnvironment('PLAIN') ? true : null,
-      child: Material(
+      child: Theme(
+        data: ThemeData(brightness: dark ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Geist', scaffoldBackgroundColor: page),
+        child: Material(
         color: page,
         child: Align(
           alignment: Alignment.topLeft,
           child: DefaultTextStyle.merge(style: const TextStyle(fontFamily: 'Geist'), child: child),
         ),
+      ),
       ),
     );
   }
