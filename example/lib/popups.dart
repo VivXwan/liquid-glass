@@ -432,6 +432,98 @@ class _DialogSceneState extends State<DialogScene> {
   }
 }
 
+/// The Search demo (glass-search-basic.tsx): four layers, Files answering half a second late,
+/// three results at once; the 448 px field 60 px down a 520 px box, centred, as
+/// tool/compare/search.mjs crops the site.
+class SearchScene extends StatefulWidget {
+  const SearchScene({super.key});
+
+  @override
+  State<SearchScene> createState() => _SearchSceneState();
+}
+
+class _SearchSceneState extends State<SearchScene> {
+  static const _files = ['Friday khutbah notes.md', 'Hajj checklist.pdf', 'Nawawi forty hadith.pdf', 'Ramadan plan.md', 'Sirah reading list.md', 'Zakat sheet.xlsx'];
+  String? _opened;
+
+  static final _layers = [
+    const GlassSearchLayer(
+      value: 'apps',
+      label: 'Apps',
+      icon: Icon(Icons.grid_view_outlined),
+      items: [
+        GlassSearchItem(value: 'calendar', label: 'Calendar', keywords: ['hijri']),
+        GlassSearchItem(value: 'maps', label: 'Maps'),
+        GlassSearchItem(value: 'notes', label: 'Notes'),
+        GlassSearchItem(value: 'prayer-times', label: 'Prayer times', keywords: ['salah', 'adhan']),
+        GlassSearchItem(value: 'qibla', label: 'Qibla', keywords: ['compass', 'kaaba']),
+        GlassSearchItem(value: 'quran', label: 'Quran', keywords: ['mushaf']),
+      ],
+    ),
+    GlassSearchLayer(
+      value: 'files',
+      label: 'Files',
+      icon: const Icon(Icons.folder_outlined),
+      search: (query) => Future.delayed(
+        const Duration(milliseconds: 500),
+        () => [
+          for (final name in _files)
+            if (name.toLowerCase().contains(query.toLowerCase())) GlassSearchItem(value: name, label: name, description: 'Documents'),
+        ],
+      ),
+    ),
+    const GlassSearchLayer(
+      value: 'people',
+      label: 'People',
+      icon: Icon(Icons.people_outline),
+      items: [
+        GlassSearchItem(value: 'bilal', label: 'Bilal ibn Rabah', description: 'The first muezzin'),
+        GlassSearchItem(value: 'muadh', label: 'Muadh ibn Jabal', description: 'Teacher of Yemen'),
+        GlassSearchItem(value: 'musab', label: 'Musab ibn Umayr', description: 'Envoy to Medina'),
+        GlassSearchItem(value: 'umar', label: 'Umar ibn al-Khattab', description: 'Al-Faruq'),
+      ],
+    ),
+    const GlassSearchLayer(
+      value: 'actions',
+      label: 'Actions',
+      icon: Icon(Icons.bolt_outlined),
+      items: [
+        GlassSearchItem(value: 'new-note', label: 'New note', keywords: ['create', 'write']),
+        GlassSearchItem(value: 'sadaqah', label: 'Give sadaqah', keywords: ['charity', 'donate']),
+        GlassSearchItem(value: 'mute', label: 'Mute for prayer', keywords: ['silence', 'quiet']),
+        GlassSearchItem(value: 'night', label: 'Night mode', keywords: ['dark']),
+      ],
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return _Stage(
+      child: SizedBox(
+        width: 520,
+        height: 460,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 60),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: DemoGrid(
+              centre: const Offset(224, 24),
+              child: GlassSearch(
+                label: 'Search',
+                placeholder: _opened != null ? 'Opened $_opened. Search again' : 'Search',
+                width: 448,
+                limit: 3,
+                layers: _layers,
+                onAction: (item, layer) => setState(() => _opened = item.label),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The page the popup demos sit on, the scene at the top-left, in Geist.
 class _Stage extends StatelessWidget {
   const _Stage({required this.child});

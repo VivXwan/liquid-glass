@@ -67,6 +67,9 @@ const _hoverAt = String.fromEnvironment('HOVER_AT');
 const _hoverWait = int.fromEnvironment('HOVER_WAIT', defaultValue: 1200);
 const _press2 = String.fromEnvironment('PRESS2');
 const _letGo2 = int.fromEnvironment('LET_GO2', defaultValue: -1);
+// After the presses: type this into the focused text field, then wait TYPE_AT ms.
+const _type = String.fromEnvironment('TYPE');
+const _typeAt = int.fromEnvironment('TYPE_AT', defaultValue: 1500);
 
 void main() => runApp(const DemoApp());
 
@@ -96,6 +99,7 @@ class DemoApp extends StatelessWidget {
       'popover' => const PopoverScene(),
       'menu' => const MenuScene(),
       'dialog' => const DialogScene(),
+      'search' => const SearchScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };
@@ -240,6 +244,14 @@ class _CaptureState extends State<_Capture> {
     await press(_press, _pressAt, _letGo);
     if (!mounted) return;
     await press(_press2, '', _letGo2);
+    if (_type.isNotEmpty) {
+      final field = FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
+      field?.userUpdateTextEditingValue(
+        TextEditingValue(text: _type, selection: TextSelection.collapsed(offset: _type.length)),
+        SelectionChangedCause.keyboard,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: _typeAt));
+    }
     if (GlassStats.enabled) {
       await Future<void>.delayed(const Duration(milliseconds: _statsMs));
       final n = _timings.length;

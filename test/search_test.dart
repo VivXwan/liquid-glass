@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_ui/liquid_glass_ui.dart';
+
+final _layers = [
+  const GlassSearchLayer(
+    value: 'apps',
+    label: 'Apps',
+    icon: Icon(Icons.apps),
+    items: [
+      GlassSearchItem(value: 'notes', label: 'Notes'),
+      GlassSearchItem(value: 'maps', label: 'Maps'),
+      GlassSearchItem(value: 'qibla', label: 'Qibla', keywords: ['compass']),
+    ],
+  ),
+  GlassSearchLayer(
+    value: 'files',
+    label: 'Files',
+    icon: const Icon(Icons.folder),
+    search: (q) => Future.delayed(const Duration(milliseconds: 500), () => [
+          if ('nawawi.pdf'.contains(q.toLowerCase())) const GlassSearchItem(value: 'nawawi', label: 'Nawawi.pdf', description: 'Documents'),
+        ]),
+  ),
+  const GlassSearchLayer(value: 'people', label: 'People', icon: Icon(Icons.people), items: [GlassSearchItem(value: 'bilal', label: 'Bilal')]),
+];
+
+Widget _app(List<String> seen, {FocusNode? focus}) => MaterialApp(
+      home: Scaffold(
+        body: GlassScope(
+          surface: const Color(0xFFECECEE),
+          child: Column(
+            children: [
+              const SizedBox(height: 40),
+              GlassSearch(label: 'Search', placeholder: 'Search', width: 448, layers: _layers, focusNode: focus, onAction: (item, layer) => seen.add('${layer.value}:${item.value}')),
+              // Something after the field: the open field lies over it.
+              Container(height: 300, color: const Color(0xFFFF0000)),
+            ],
+          ),
+        ),
+      ),
+    );
+
+double _height(WidgetTester tester) => tester.getSize(find.byType(GlassLayer)).height;
+
+void main() {
+  setUp(() => GlassLayer.debugAssumeDrawn = true);
+  tearDown(() => GlassLayer.debugAssumeDrawn = false);
+
+  testWidgets('typing ranks the results, completes the text, and the field grows over what follows', (tester) async {
+    final seen = <String>[];
+    await tester.pumpWidget(_app(seen));
+    expect(_height(tester), 48);
+    await tester.enterText(find.byType(TextField), 'n');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // Notes starts with it; the slow layer has not answered yet.
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('Nawawi.pdf'), findsNothing);
+    expect(find.text('otes'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.text('Nawawi.pdf'), findsOneWidget);
+    expect(_height(tester), greaterThan(150));
+    // The results are over the red box and answer a press.
+    await tester.tap(find.text('Nawawi.pdf'));
+    await tester.pumpAndSettle();
+    expect(seen, ['files:nawawi']);
+    // Done, the field empties and shuts.
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '');
+    expect(_height(tester), 48);
+  });
+
+  testWidgets('arrows move through the results, Enter runs one, Tab takes the completion, Escape empties', (tester) async {
+    final seen = <String>[];
+    await tester.pumpWidget(_app(seen));
+    await tester.enterText(find.byType(TextField), 'ma');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Maps');
+    await tester.enterText(find.byType(TextField), 'compass');
+    await tester.pumpAndSettle();
+    expect(find.text('Qibla'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(seen, ['apps:qibla']);
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.text('No results'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '');
+  });
+
+  testWidgets('waited on empty, the layers bud off as droplets; one looks in its layer alone, Backspace lets it go', (tester) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(_app([], focus: focus));
+    focus.requestFocus();
+    await tester.pump();
+    final apps = find.bySemanticsLabel('Apps');
+    expect(tester.widget<GlassLayer>(find.byType(GlassLayer)).droplet, GlassDroplet.merged);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(tester.widget<GlassLayer>(find.byType(GlassLayer)).droplet, GlassDroplet.apart);
+    await tester.tap(apps.first);
+    await tester.pumpAndSettle();
+    // The chosen layer lists what it has, and shows in the field.
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('Bilal'), findsNothing);
+    expect(tester.widget<GlassLayer>(find.byType(GlassLayer)).droplet, GlassDroplet.merged);
+    focus.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pumpAndSettle();
+    expect(find.text('Notes'), findsNothing);
+  });
+
+  testWidgets('the arrow down moves the highlight, Enter runs the highlighted result', (tester) async {
+    final seen = <String>[];
+    await tester.pumpWidget(_app(seen));
+    await tester.enterText(find.byType(TextField), 'a');
+    await tester.pump(const Duration(milliseconds: 100));
+    // All three contain it: the layers' order holds (Maps, Qibla, then Bilal).
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(seen, ['apps:qibla']);
+  });
+}

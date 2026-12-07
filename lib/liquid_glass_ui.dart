@@ -15,6 +15,7 @@ export 'src/glass_optics.dart';
 export 'src/glass_popover.dart';
 export 'src/glass_popup.dart';
 export 'src/glass_scope.dart';
+export 'src/glass_search.dart';
 export 'src/glass_select.dart';
 export 'src/glass_swap.dart';
 export 'src/glass_slide_to_confirm.dart';

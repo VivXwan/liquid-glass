@@ -326,8 +326,21 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     outside. Focus goes to the first control and stays in the pane. Compared with the site's
     open pane: the same size, layout and tone. Not ported: the inline variant (a dialog inside
     a frame), the alert demo's "Don't ask again" checkbox.*
-24. **Search** (`glass-search.tsx`). Its layers bud off the empty field as droplets and melt back as you
+24. ✅ **Search** (`glass-search.tsx`). Its layers bud off the empty field as droplets and melt back as you
     type; the field grows down into results (sync or async).
+    *Done: `GlassSearch` (layers of items known up front or found later, `onAction` that may
+    take a while) on `GlassLayer`'s droplet row: waited on empty for 2 s under the focus or the
+    pointer, up to four layers bud off as droplets, their icons coming into focus as they land; a
+    press on one looks in that layer alone (a chip in the field; Backspace lets it go). Typing
+    melts them back in, ranks the results as the original does (label start, word start,
+    anywhere, keyword), completes the text with the best match (Tab or →), and the field's
+    height rides the original's springs down into the list, with the layers that answered as
+    chips. Arrows move the highlight, Enter runs it, Escape empties the field. Open, the field is
+    lifted into the overlay (the same glass, kept by its key) so it lies over what follows it.
+    The capture harness can type (`TYPE`). Compared with the site (`search.mjs`): at rest, with
+    the droplets out (settled: body end and droplet places within a pixel) and typed into (the
+    same layout, completion and rows). Not ported: a placeholder too long for the field flowing
+    as a marquee (it is cut short), `arrive`.*
 
 ### Part E: choreography
 
