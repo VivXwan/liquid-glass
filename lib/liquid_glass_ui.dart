@@ -13,6 +13,7 @@ export 'src/glass_card.dart';
 export 'src/glass_group.dart';
 export 'src/glass_layer.dart';
 export 'src/glass_optics.dart';
+export 'src/glass_page_ripple.dart';
 export 'src/glass_popover.dart';
 export 'src/glass_popup.dart';
 export 'src/glass_scope.dart';

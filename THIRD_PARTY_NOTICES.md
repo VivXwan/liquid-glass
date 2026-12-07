@@ -26,3 +26,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## glimm
+
+The page lean and ripple (`shaders/gather.frag`, `lib/src/glass_page_ripple.dart`) are ported,
+through Liquid Glass UI's `glass-gather.ts`, from GlimmScope, the page effect of glimm
+(https://glimm.dev) by Noman Ijaz, used under the MIT License: the gather, the ring of blur around
+the point, and the crest and trough of the ripple, with their numbers. The MIT License's terms are
+those quoted above, with glimm's copyright holder, Noman Ijaz, in place of Liquid Glass UI's.

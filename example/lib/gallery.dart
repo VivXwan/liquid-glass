@@ -15,6 +15,7 @@ import 'droplet.dart';
 import 'group.dart';
 import 'main.dart' show DemoPage;
 import 'popups.dart';
+import 'ripple.dart';
 import 'slide.dart';
 import 'slider.dart';
 import 'switch.dart';
@@ -564,6 +565,9 @@ class _ComponentsState extends State<_Components> {
                 ),
               ),
             ]),
+            _section('Page ripple', 'Press the page: it leans in towards you, lets go, and a ripple runs out.', [
+              LayoutBuilder(builder: (context, box) => ClipRect(child: GlassPageRipple(child: RippleScene.page(width: math.min(720, box.maxWidth), height: 420)))),
+            ]),
             _section('Accordion', 'Pills that grow into cards; tiles that part to let one open.', [
               LayoutBuilder(builder: (context, box) => AccordionScene.pills(width: math.min(576, box.maxWidth), height: 470)),
               LayoutBuilder(builder: (context, box) => AccordionScene.tiles(width: math.min(448, box.maxWidth))),
@@ -721,6 +725,7 @@ class _Scenes extends StatelessWidget {
     ('Search', 'search', () => const SearchScene()),
     ('Accordion', 'accordion', () => const AccordionScene(kind: 'pills')),
     ('Accordion, tiles', 'accordion', () => const AccordionScene(kind: 'tiles')),
+    ('Page ripple', 'ripple', () => const RippleScene()),
   ];
 
   @override

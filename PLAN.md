@@ -363,8 +363,21 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     site (`accordion.mjs`): the pills at rest and open (the card's size, the buttons' places) and
     the tiles at rest, open and mid-spring line up; the text sits about 1 px lower. Not ported:
     find in page (`hiddenUntilFound`).*
-26. **Page ripple** (`glass-gather.ts`). The page leans in towards a point, lets go, and a ripple runs out.
+26. ✅ **Page ripple** (`glass-gather.ts`). The page leans in towards a point, lets go, and a ripple runs out.
     A full-screen backdrop shader of its own.
+    *Done: `GlassPageRipple` hosts the field over its child; `GlassPageRipple.gather(context, point)`
+    leans the page in for 360 ms (ease(p) × p), lets go as (1 − t / 220)² and runs one crest out over
+    1100 ms, and `leanOf` is the lean alone, told how far in it is and where the crest is (for
+    Sweep). `shaders/gather.frag` is the original's FRAGMENT with its numbers (`GlassGather`): the
+    gather, the ring of blur, the crest and trough, the colour split, and a box left as it is
+    (`keep`). Unlike the original it needs no picture of the page: a backdrop filter reads the live
+    page under the field, so nothing goes stale, and what is painted over the host (a toast) is not
+    moved. It is drawn only as far from the point as it shows (`shownWithin`), runs one at a
+    time (a second takes over where the first had the page), stops when the host changes size,
+    and does nothing under reduced motion. glimm's credit joins THIRD_PARTY_NOTICES.md. Checked
+    on macOS: the lean, the crest with its colour edges, and the fade at the field's end; compared
+    with the site with the toast that brings it (step 27). Not ported: `warmLean` (nothing to warm:
+    no picture is taken).*
 27. **Toast** (`glass-toast.tsx`). It arrives out of that ripple; toasts stack, open into a list under
     glass buttons, and are swiped away.
 28. **Sweep** (`glass-sweep.ts`, `glass-wave-model.ts`, `glass-wave-renderer.ts`). A wave of colour crosses
