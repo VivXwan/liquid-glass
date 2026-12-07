@@ -25,7 +25,7 @@ matching its look exactly, plus extras that suit Flutter apps.
 ## Done: phase 0 (spike)
 - [x] Shader compiles and runs on macOS (Impeller/Metal).
 - [x] `GlassButton` (clear and tinted, sizes, tint, corners) over a picture, a light page and a dark page.
-- [x] Hover swell, press swell, press glow and press light, cursor rim light, rim reflection of what lies around it (not yet of glass painted after it, see *).
+- [x] Hover swell, press swell, press glow and press light, cursor rim light, rim reflection of what lies around it (and, since step 2, of glass painted after it).
 - [x] Capture mode in the example (`--dart-define=CAPTURE=name.png`) for screenshot checks.
 - [x] Side-by-side check against the site's Button demo (tool/compare): rest and press match.
       Remaining differences: the font (the site uses Geist) and the two items marked * below.
@@ -539,7 +539,12 @@ Found going back over parts D to F against the original; each done as a step of 
   *Done: `GlassPageLean.cut(path)` keeps the lean's field to a path; while the wave crosses, the
   sweep cuts it every frame to what is ahead of the front (the old page's own cut), so the next
   page behind the front is not bent by it. (One commit with L5: both are in the sweep's turn.)*
-- L7. **Rim reflection of later glass**: a rim also mirrors glass painted after it.
+- L7. ✅ **Rim reflection of later glass**: a rim also mirrors glass painted after it.
+  *Already in: step 2 (fb85bcd) hands glass painted after a rim to its shader as its body and
+  colour (`GlassNeighbours.of(...).late`, up to four, nearest first), checked against the site
+  then (the Clear/Save difference). The "not yet" in phase 0 above was out of date and is
+  corrected; no code changed. (It is drawn only where shaders run, so it is checked by capture,
+  not by a widget test.)*
 - L8. ✅ **Tuner keeps its tuning** across launches (the site's localStorage).
   *Done: the card's tuning, the dialog's with its dim, the lens's and the view are kept under the
   site's keys (`shared_preferences`, in the example only), written 300 ms after the last change and
