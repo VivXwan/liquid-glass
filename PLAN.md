@@ -459,8 +459,22 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     gives the glass's colour as the surface the lens sits on. Demo: `SCENE=bars`, the shelves of
     the Vedas, Upanishads and Gita under a tab bar and the places of the app in a navigation bar,
     checked on macOS light and dark. No counterpart on the site (its dock demo is a plain nav).*
-32. **Glass across routes.** A glass shape that morphs from one screen into the next, Hero-style, using
+32. ✅ **Glass across routes.** A glass shape that morphs from one screen into the next, Hero-style, using
     the popup's morph.
+    *Done: `GlassHero(tag, borderRadius, material, tint, blur, color, optics)` is a `Hero` whose
+    rect runs on the popup's morph springs (`GlassMorphTween`): the axis that changes most leads
+    (Morph.openSpeed, steady), the other follows (crossSpeed, damping 0.58: it swings past and
+    back), the corners come round on the calm spring. The springs are sampled over the route's
+    own time and brought home by its end, and the flight's curve is linear (the springs are the
+    easing; Hero's default fastOutSlowIn would rush them). In flight one glass, the new end's,
+    carries both contents at their own sizes, stretched at most 6% off even (the popup's cap):
+    the old blurs out early (5.5 px, Morph.contentBlur), the new sharpens in as the glass nears its
+    shape. Popping flies it back the same way. `GlassHeroRoute` fades the next page in over
+    `GlassHero.duration` (520 ms, time for the follow to swing and settle). Large glass is shaded
+    as a card (its own shadow reached far below a tall panel, cut off in a band). Reduced motion:
+    a straight line and a cross-fade. Demo: `SCENE=hero`, Upanishad tiles opening into a panel of
+    the verse (HERO_OPEN, HERO_AT and HERO_SLOW for captures), checked frame by frame on macOS
+    in slow motion. No counterpart on the site (it has no routes between screens).*
 33. **Tuner screen** in the example (after the site's `glass-tuner.tsx`): sliders for every look value,
     live, with the settings to copy out.
 

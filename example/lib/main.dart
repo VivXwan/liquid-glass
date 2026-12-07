@@ -10,6 +10,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
 import 'bars.dart';
+import 'hero.dart';
 import 'accordion.dart';
 import 'action.dart';
 import 'ripple.dart';
@@ -113,6 +114,7 @@ class DemoApp extends StatelessWidget {
       'toast' => const ToastScene(),
       'sweep' => const SweepScene(),
       'bars' => const BarsScene(),
+      'hero' => const HeroScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };

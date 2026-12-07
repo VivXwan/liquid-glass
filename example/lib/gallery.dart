@@ -14,6 +14,7 @@ import 'choice.dart';
 import 'compare.dart';
 import 'droplet.dart';
 import 'group.dart';
+import 'hero.dart';
 import 'main.dart' show DemoPage;
 import 'popups.dart';
 import 'ripple.dart';
@@ -766,6 +767,7 @@ class _Scenes extends StatelessWidget {
     ('Sweep, options', 'sweep', () => const SweepScene(kind: 'options')),
     ('Sweep, a route', 'sweep', () => const SweepScene(kind: 'route')),
     ('Navigation and tab bars', 'bars', () => const BarsScene()),
+    ('Glass across routes', 'hero', () => const HeroScene()),
   ];
 
   @override
