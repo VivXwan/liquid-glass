@@ -3,8 +3,12 @@ import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
 /// The bars of an app (BARS=): a [GlassTabBar] under the title over three shelves of texts, and
 /// a [GlassNavigationBar] at the bottom with a search beside it, the page running under both.
+/// Scrolled on, the bar folds into the shown place's pill ([GlassScrollMinimize]).
 class BarsScene extends StatefulWidget {
-  const BarsScene({super.key});
+  const BarsScene({super.key, this.controller});
+
+  /// Drives the first shelf's list (a capture scrolls it).
+  final ScrollController? controller;
 
   @override
   State<BarsScene> createState() => _BarsSceneState();
@@ -39,7 +43,8 @@ class _BarsSceneState extends State<BarsScene> {
       child: DefaultTabController(
         length: _shelves.length,
         initialIndex: const int.fromEnvironment('BAR_SHELF'),
-        child: Scaffold(
+        child: GlassScrollMinimize(
+          child: Scaffold(
           extendBody: true,
           extendBodyBehindAppBar: true,
           appBar: AppBar(
@@ -53,6 +58,7 @@ class _BarsSceneState extends State<BarsScene> {
               for (final shelf in _shelves)
                 Builder(
                   builder: (context) => ListView(
+                    controller: shelf == _shelves.first ? widget.controller : null,
                     padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 8, 16, MediaQuery.paddingOf(context).bottom + 16),
                     children: [
                       for (final (i, (name, line)) in _texts[shelf]!.indexed)
@@ -78,6 +84,7 @@ class _BarsSceneState extends State<BarsScene> {
               GlassButtonGroupItem(semanticLabel: 'Search', onPressed: () => setState(() => _searches++), child: const Icon(Icons.search)),
             ],
           ),
+        ),
         ),
       ),
     );

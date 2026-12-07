@@ -646,6 +646,15 @@ motion; tests; a gallery entry and a demo screen; one commit.
 40. **A tab bar that shrinks on scroll.** `GlassNavigationBar(minimized:)`, and
     `GlassScrollMinimize` that says when: scrolling on folds the bar into the chosen item's pill,
     scrolling back (or a tap on it) opens it again.
+    ✅ *Done: `minimized` (null: as a `GlassScrollMinimize` above says) and `onExpand`. Folding
+    (420 ms, easeOutCubic; instant under reduced motion) narrows the capsule to a round pill
+    (height + 8 across) at its start; the tabs, kept at their full width and clipped, fade out
+    over the first 45%, the shown place's selected icon fades in over 45–90%; the actions stay.
+    The pill is a button named for the place, with a hint to show the bar. `GlassScrollMinimize`
+    listens to any vertical list below it (a pager's pages too): 24 px one way folds, 24 px back
+    or the top 24 px opens. The example app's own bar (Components / Demos / Screen) was Material's
+    `NavigationBar`; it is now a `GlassNavigationBar` over the page (`extendBody`), folding as the
+    gallery scrolls; the bars demo folds too.*
 41. **A context menu (`GlassContextMenu`).** Long-pressed (or right-clicked), the widget lifts, the
     page dims and blurs behind it, and a glass menu opens beside it; the menu's items as
     `GlassMenu`'s.

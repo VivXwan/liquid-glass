@@ -127,7 +127,7 @@ class DemoApp extends StatelessWidget {
       'ripple' => const RippleScene(),
       'toast' => const ToastScene(),
       'sweep' => const SweepScene(),
-      'bars' => const BarsScene(),
+      'bars' => BarsScene(controller: _scrollController),
       'hero' => const HeroScene(),
       'tuner' => const TunerScene(),
       // SCREEN_W=px (captures): laid out this wide (at 10:16) and scaled to the window.

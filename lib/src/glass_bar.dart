@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import 'glass_button_group.dart';
 import 'glass_layer.dart';
@@ -122,6 +123,8 @@ class GlassNavigationBar extends StatelessWidget {
     this.optics = const GlassOptics(),
     this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 12),
     this.semanticLabel,
+    this.minimized,
+    this.onExpand,
   }) : assert(destinations.length >= 2);
 
   final List<GlassNavigationDestination> destinations;
@@ -153,14 +156,26 @@ class GlassNavigationBar extends StatelessWidget {
   /// What the bar is called, for a screen reader. Default: 'Navigation'.
   final String? semanticLabel;
 
+  /// Folded into a round pill of glass that holds the shown place's icon, the actions as they
+  /// are (iOS 26's tab bar as the page scrolls on). Left out: as the [GlassScrollMinimize] above
+  /// says, or open where there is none.
+  final bool? minimized;
+
+  /// The folded pill was tapped. Left out: the [GlassScrollMinimize] above opens the bar.
+  final VoidCallback? onExpand;
+
   @override
   Widget build(BuildContext context) {
+    final scroll = GlassScrollMinimize.maybeOf(context);
+    if (minimized == null && scroll != null) {
+      return ValueListenableBuilder(valueListenable: scroll, builder: (context, folded, _) => _build(context, folded, onExpand ?? () => scroll.value = false));
+    }
+    return _build(context, minimized ?? false, onExpand);
+  }
+
+  Widget _build(BuildContext context, bool folded, VoidCallback? expand) {
     final height = showLabels ? 54.0 : 44.0;
-    final bar = _Capsule(
-      tint: tint,
-      blur: blur,
-      optics: optics,
-      builder: (context, panel, dark) => _barTabs(
+    Widget tabs(BuildContext context, Color panel, bool dark) => _barTabs(
         semanticLabel: semanticLabel ?? 'Navigation',
         value: selectedIndex,
         onChanged: onDestinationSelected,
@@ -184,8 +199,9 @@ class GlassNavigationBar extends StatelessWidget {
               semanticLabel: destinations[i].semanticLabel ?? destinations[i].label,
             ),
         ],
-      ),
-    );
+      );
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final shown = destinations[selectedIndex];
     return SafeArea(
       top: false,
       child: Padding(
@@ -193,7 +209,85 @@ class GlassNavigationBar extends StatelessWidget {
         child: Row(
           spacing: 8,
           children: [
-            Expanded(child: bar),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) => TweenAnimationBuilder<double>(
+                  tween: Tween(end: folded ? 1 : 0),
+                  duration: still ? Duration.zero : const Duration(milliseconds: 420),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, m, _) {
+                    // Folded, the capsule is as wide as it is tall: the shown place's icon alone.
+                    final pill = height + 8;
+                    final width = pill + (box.maxWidth - pill) * (1 - m);
+                    final full = box.maxWidth - 8;
+                    return Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      heightFactor: 1,
+                      child: SizedBox(
+                        width: width,
+                        child: _Capsule(
+                          tint: tint,
+                          blur: blur,
+                          optics: optics,
+                          builder: (context, panel, dark) => SizedBox(
+                            height: height,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              clipBehavior: Clip.hardEdge,
+                              children: [
+                                if (m < 1)
+                                  Opacity(
+                                    opacity: 1 - const Interval(0, 0.45, curve: Curves.easeOut).transform(m),
+                                    child: IgnorePointer(
+                                      ignoring: m > 0.5,
+                                      child: ClipRect(
+                                        child: OverflowBox(
+                                          alignment: AlignmentDirectional.centerStart,
+                                          minWidth: full,
+                                          maxWidth: full,
+                                          child: tabs(context, panel, dark),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                if (m > 0)
+                                  Opacity(
+                                    opacity: const Interval(0.45, 0.9, curve: Curves.easeIn).transform(m),
+                                    child: IgnorePointer(
+                                      ignoring: m < 0.5,
+                                      child: Semantics(
+                                        button: true,
+                                        label: shown.semanticLabel ?? shown.label,
+                                        hint: 'Show ${semanticLabel ?? 'navigation'}',
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: expand,
+                                          child: Align(
+                                            alignment: AlignmentDirectional.centerStart,
+                                            child: SizedBox(
+                                              width: pill - 8,
+                                              child: Center(
+                                                child: IconTheme.merge(
+                                              data: IconThemeData(size: 24, color: selectedColor ?? (dark ? Colors.white : const Color(0xFF171717))),
+                                              child: shown.selectedIcon ?? shown.icon,
+                                            ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
             if (actions.isNotEmpty)
               GlassButtonGroup(material: GlassMaterial.clear, tint: tint, size: GlassButtonGroupSize.lg, children: actions),
           ],
@@ -201,6 +295,74 @@ class GlassNavigationBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Folds the [GlassNavigationBar] below it as its page scrolls on, and opens it again as the page
+/// scrolls back or returns to its top (iOS 26's tab bar). Put it around the [Scaffold], so the
+/// body's scrolling reaches it and the bar finds it:
+///
+/// ```dart
+/// GlassScrollMinimize(
+///   child: Scaffold(extendBody: true, body: ListView(...), bottomNavigationBar: GlassNavigationBar(...)),
+/// )
+/// ```
+class GlassScrollMinimize extends StatefulWidget {
+  const GlassScrollMinimize({super.key, required this.child, this.threshold = 24});
+  final Widget child;
+
+  /// How far (px) the page must scroll one way before the bar folds or opens.
+  final double threshold;
+
+  /// Whether the bar below [context] is folded (writable: false opens it), or null outside one.
+  static ValueNotifier<bool>? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_MinimizeScope>()?.folded;
+
+  @override
+  State<GlassScrollMinimize> createState() => _GlassScrollMinimizeState();
+}
+
+class _GlassScrollMinimizeState extends State<GlassScrollMinimize> {
+  final _folded = ValueNotifier(false);
+  double _run = 0;
+
+  @override
+  void dispose() {
+    _folded.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    // Any vertical list below, a page's list inside a horizontal pager among them.
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n is UserScrollNotification && n.direction == ScrollDirection.idle) _run = 0;
+    if (n is! ScrollUpdateNotification) return false;
+    final d = n.scrollDelta ?? 0;
+    // Near the top the bar is open, whatever the way.
+    if (n.metrics.pixels <= n.metrics.minScrollExtent + widget.threshold) {
+      _folded.value = false;
+      _run = 0;
+      return false;
+    }
+    // A change of way starts the count again.
+    if ((d > 0) != (_run > 0)) _run = 0;
+    _run += d;
+    if (_run > widget.threshold) _folded.value = true;
+    if (_run < -widget.threshold) _folded.value = false;
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: _MinimizeScope(folded: _folded, child: widget.child),
+      );
+}
+
+class _MinimizeScope extends InheritedWidget {
+  const _MinimizeScope({required this.folded, required super.child});
+  final ValueNotifier<bool> folded;
+
+  @override
+  bool updateShouldNotify(_MinimizeScope old) => old.folded != folded;
 }
 
 /// Tabs across a capsule of glass, the shown one on a lens that slides as the page does (built

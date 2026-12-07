@@ -63,8 +63,13 @@ class _GalleryPageState extends State<GalleryPage> {
     final ink = dark ? Colors.white : const Color(0xFF171717);
     return Theme(
       data: ThemeData(brightness: dark ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Geist', extensions: [_glass(page).copyWith(quality: GlassTheme.of(context).quality)]),
-      child: Scaffold(
+      // Scrolling the page on folds the bar into its shown tab; scrolling back opens it.
+      child: GlassScrollMinimize(
+        child: Scaffold(
         backgroundColor: page,
+        // The page runs under the glass bar, to be seen bent through it (not the screen's, whose
+        // own bars sit at its foot).
+        extendBody: _tab != 2,
         // The screen has its own bar.
         appBar: _tab == 2
             ? null
@@ -98,15 +103,16 @@ class _GalleryPageState extends State<GalleryPage> {
           1 => const _Scenes(),
           _ => const SafeArea(bottom: false, child: ScreenScene()),
         },
-        bottomNavigationBar: NavigationBar(
+        bottomNavigationBar: GlassNavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.widgets_outlined), label: 'Components'),
-            NavigationDestination(icon: Icon(Icons.collections_bookmark_outlined), label: 'Demos'),
-            NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Screen'),
+            GlassNavigationDestination(icon: Icon(Icons.widgets_outlined), selectedIcon: Icon(Icons.widgets), label: 'Components'),
+            GlassNavigationDestination(icon: Icon(Icons.collections_bookmark_outlined), selectedIcon: Icon(Icons.collections_bookmark), label: 'Demos'),
+            GlassNavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Screen'),
           ],
         ),
+      ),
       ),
     );
   }
@@ -187,7 +193,8 @@ class _ComponentsState extends State<_Components> {
         style: TextStyle(fontFamily: 'Geist', color: ink),
         child: ListView(
           controller: widget.controller,
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
+          // Clear of the glass bar the page runs under.
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 48 + MediaQuery.paddingOf(context).bottom),
           children: [
             _section('Button', 'Clear, tinted, sizes; press and drag it: it follows, stretches and lights.', [
               Wrap(

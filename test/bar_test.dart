@@ -153,4 +153,71 @@ void main() {
     expect(tester.getCenter(find.text('Shanti')).dx, closeTo(400 + 75, 0.5));
     expect(tester.getCenter(find.byIcon(Icons.circle)).dy, lessThan(tester.getCenter(find.text('Om')).dy));
   });
+
+  testWidgets('minimized: the bar folds into a round pill of the shown place; a tap on it asks to open', (tester) async {
+    phone(tester);
+    var opened = 0;
+    Widget bar(bool folded) => MaterialApp(
+          home: Scaffold(
+            extendBody: true,
+            body: const ColoredBox(color: Color(0xFFFF8A3D)),
+            bottomNavigationBar: GlassNavigationBar(
+              selectedIndex: 1,
+              onDestinationSelected: (_) {},
+              destinations: destinations,
+              minimized: folded,
+              onExpand: () => opened++,
+              actions: [GlassButtonGroupItem(semanticLabel: 'Search', onPressed: () {}, child: const Icon(Icons.search))],
+            ),
+          ),
+        );
+    await tester.pumpWidget(bar(false));
+    final open = tester.getRect(find.byType(GlassLayer).first);
+    expect(open.width, greaterThan(250));
+    await tester.pumpWidget(bar(true));
+    await _run(tester, 600);
+    final pill = tester.getRect(find.byType(GlassLayer).first);
+    expect(pill.width, closeTo(62, 0.5));
+    expect(pill.height, closeTo(62, 0.5));
+    expect(pill.left, open.left);
+    // The labels are gone; the search stays where it was.
+    expect(find.text('Mantras').hitTestable(), findsNothing);
+    expect(find.bySemanticsLabel('Search'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Mantras'));
+    expect(opened, 1);
+    await tester.pumpWidget(bar(false));
+    await _run(tester, 600);
+    expect(tester.getRect(find.byType(GlassLayer).first).width, closeTo(open.width, 0.5));
+  });
+
+  testWidgets('GlassScrollMinimize: scrolling on folds the bar, back opens it, and so does a tap', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: GlassScrollMinimize(
+        child: Scaffold(
+          extendBody: true,
+          body: ListView(children: [for (var i = 0; i < 40; i++) SizedBox(height: 100, child: Text('Verse $i'))]),
+          bottomNavigationBar: GlassNavigationBar(selectedIndex: 0, onDestinationSelected: (_) {}, destinations: destinations),
+        ),
+      ),
+    ));
+    double width() => tester.getRect(find.byType(GlassLayer).first).width;
+    final open = width();
+    // A little way is not enough.
+    await tester.drag(find.text('Verse 2'), const Offset(0, -10));
+    await _run(tester, 600);
+    expect(width(), open);
+    await tester.drag(find.text('Verse 2'), const Offset(0, -300));
+    await _run(tester, 600);
+    expect(width(), lessThan(70));
+    await tester.drag(find.text('Verse 5'), const Offset(0, 100));
+    await _run(tester, 600);
+    expect(width(), open);
+    await tester.drag(find.text('Verse 5'), const Offset(0, -300));
+    await _run(tester, 600);
+    expect(width(), lessThan(70));
+    await tester.tap(find.bySemanticsLabel('Shastras'));
+    await _run(tester, 600);
+    expect(width(), open);
+  });
 }
