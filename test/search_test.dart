@@ -181,4 +181,54 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(opacityOf(tester), 1);
   });
+
+  group('a placeholder too long for the field', () {
+    const long = 'Search the Upanishads, the Gita, the Yoga Sutras and the teachers who wrote on them';
+    Widget field(String placeholder, {bool still = false}) => MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: Scaffold(
+              body: GlassScope(
+                surface: const Color(0xFFECECEE),
+                child: Center(child: GlassSearch(label: 'Search', placeholder: placeholder, width: 320, layers: _layers)),
+              ),
+            ),
+          ),
+        );
+    final flow = find.descendant(of: find.byType(ShaderMask), matching: find.byType(Transform));
+    double at(WidgetTester tester) => tester.widget<Transform>(flow.first).transform.getTranslation().x;
+
+    testWidgets('flows through it without end, two copies 40 px apart, at 44 px a second, faded at its ends', (tester) async {
+      await tester.pumpWidget(field(long));
+      await tester.pump();
+      expect(find.text(long), findsNWidgets(2));
+      await tester.pump(const Duration(milliseconds: 500));
+      final a = at(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(a - at(tester), closeTo(22, 0.5));
+      // Each copy is the text and its gap: one period on, the flow is back where it was.
+      final w = tester.getSize(find.text(long).first).width;
+      final period = (w + 40) / 44;
+      await tester.pump(Duration(microseconds: (period * 1e6).round()));
+      expect(at(tester), closeTo(a - 22, 0.5));
+      // Typing takes it away, and its clock with it.
+      await tester.enterText(find.byType(TextField), 'g');
+      await tester.pump();
+      expect(find.text(long), findsNothing);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('still under reduced motion, still faded; a short one is only itself', (tester) async {
+      await tester.pumpWidget(field(long, still: true));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(at(tester), 0);
+      expect(find.byType(ShaderMask), findsOneWidget);
+      await tester.pumpWidget(field('Search'));
+      await tester.pump();
+      expect(find.text('Search'), findsOneWidget);
+      expect(flow, findsNothing);
+    });
+  });
 }

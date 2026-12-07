@@ -532,7 +532,12 @@ class _SearchSceneState extends State<SearchScene> {
               centre: const Offset(224, 24),
               child: GlassSearch(
                 label: 'Search',
-                placeholder: _opened != null ? 'Opened $_opened. Search again' : 'Search',
+                // LONG (captures): a placeholder too long for the field, flowing through it.
+                placeholder: _opened != null
+                    ? 'Opened $_opened. Search again'
+                    : const bool.fromEnvironment('LONG')
+                        ? 'Search the Upanishads, the Gita, the Yoga Sutras and the teachers who wrote on them'
+                        : 'Search',
                 width: 448,
                 limit: 3,
                 layers: layers,

@@ -503,7 +503,12 @@ Found going back over parts D to F against the original; each done as a step of 
   touch under its size and settles); under reduced motion only a 150 ms fade. The blur takes the
   glass with it, as CSS `filter` does, and the glass still bends the page under it (checked frozen
   at 15% and 40%). Gallery: "Summon the search" builds the field anew; ARRIVE for captures.*
-- L2. **Search's long placeholder** scrolls across as a marquee when it is wider than the field.
+- L2. ✅ **Search's long placeholder** scrolls across as a marquee when it is wider than the field.
+  *Done: the placeholder is measured against the room the text has (narrower with the droplets
+  out); while it does not fit, two copies 40 px apart slide by one at 44 px a second without end,
+  faded out over 14 px at both ends (the site's FLOW_MASK); under reduced motion it stays still,
+  still faded. Its clock runs only while it flows. LONG in the search scene for captures (light and
+  dark checked).*
 - L3. **Popup pull while shut** (`glass-popup.tsx`): dragging on the control leans it towards the finger
   before it opens.
 - L4. **Popup morph bloom**: the content takes a white bloom under the morph's light, not only a brightening.

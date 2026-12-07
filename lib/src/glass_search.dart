@@ -74,6 +74,10 @@ abstract final class GlassSearchMotion {
   static const arrive = Duration(milliseconds: 149);
   static const arriveScale = 1.1, arriveBlur = 4.0;
   static const arriveCurve = Cubic(0.2, 0.9, 0.3, 1.12);
+
+  /// A placeholder too long for the field flows through it at this speed (px a second), its two
+  /// copies this far apart, fading out over this much at both ends of its room.
+  static const flowSpeed = 44.0, flowGap = 40.0, flowFade = 14.0;
 }
 
 /// The field's own glass (glass-search.tsx OPTICS): Button's glass with a frosted face taking a
@@ -480,9 +484,7 @@ class _GlassSearchState extends State<GlassSearch> with SingleTickerProviderStat
       alignment: AlignmentDirectional.centerStart,
       children: [
         if (q.isEmpty && widget.placeholder != null)
-          IgnorePointer(
-            child: Text(widget.placeholder!, maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false, style: style.copyWith(color: ink.withValues(alpha: 0.5))),
-          ),
+          IgnorePointer(child: _Placeholder(widget.placeholder!, style: style.copyWith(color: ink.withValues(alpha: 0.5)), still: _reduced)),
         if (completion.isNotEmpty)
           IgnorePointer(
             child: Text.rich(
@@ -732,6 +734,92 @@ class _GlassSearchState extends State<GlassSearch> with SingleTickerProviderStat
       ),
     );
     return widget.arrive ? _Arrive(child: built) : built;
+  }
+}
+
+/// The placeholder (glass-search.tsx draws it itself, not the input): still while it fits the
+/// room the text has (narrower with the droplets out), flowing through it without end while it
+/// does not, as a marquee: two copies [GlassSearchMotion.flowGap] apart sliding by one at
+/// [GlassSearchMotion.flowSpeed], faded out at both ends instead of cut. Under reduced motion it
+/// stays where it starts.
+class _Placeholder extends StatefulWidget {
+  const _Placeholder(this.text, {required this.style, required this.still});
+  final String text;
+  final TextStyle style;
+  final bool still;
+
+  @override
+  State<_Placeholder> createState() => _PlaceholderState();
+}
+
+class _PlaceholderState extends State<_Placeholder> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker((elapsed) => _now.value = elapsed);
+  final _now = ValueNotifier(Duration.zero);
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _now.dispose();
+    super.dispose();
+  }
+
+  void _run(bool flowing) {
+    if (flowing && !_ticker.isActive) {
+      _ticker.start();
+    } else if (!flowing && _ticker.isActive) {
+      _ticker.stop();
+      _now.value = Duration.zero;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Text(widget.text, maxLines: 1, softWrap: false, overflow: TextOverflow.visible, style: widget.style);
+    return LayoutBuilder(builder: (context, box) {
+      final painter = TextPainter(
+        text: TextSpan(text: widget.text, style: widget.style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      final flowing = w > box.maxWidth + 0.5;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _run(flowing && !widget.still);
+      });
+      if (!flowing) return line;
+      const gap = GlassSearchMotion.flowGap, fade = GlassSearchMotion.flowFade;
+      final period = w + gap;
+      final copies = OverflowBox(
+        alignment: AlignmentDirectional.centerStart,
+        minWidth: 0,
+        maxWidth: double.infinity,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < 2; i++) Padding(padding: const EdgeInsetsDirectional.only(end: gap), child: line),
+        ]),
+      );
+      final room = box.maxWidth;
+      return ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (r) => LinearGradient(
+          colors: const [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+          stops: [0, fade / room, 1 - fade / room, 1],
+        ).createShader(r),
+        child: ClipRect(
+          child: ValueListenableBuilder(
+            valueListenable: _now,
+            child: copies,
+            builder: (context, now, child) {
+              final s = now.inMicroseconds / 1e6 * GlassSearchMotion.flowSpeed;
+              final dx = s % period;
+              final rtl = Directionality.of(context) == TextDirection.rtl;
+              return Transform.translate(offset: Offset(rtl ? dx : -dx, 0), child: child);
+            },
+          ),
+        ),
+      );
+    });
   }
 }
 
