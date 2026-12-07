@@ -13,6 +13,7 @@ import 'compare.dart';
 import 'droplet.dart';
 import 'group.dart';
 import 'main.dart' show DemoPage;
+import 'popups.dart';
 import 'slide.dart';
 import 'slider.dart';
 import 'switch.dart';
@@ -124,6 +125,11 @@ class _ComponentsState extends State<_Components> {
   bool _circle = false;
   bool _terms = false;
   int _taps = 0;
+  String? _speed;
+  bool _sidebar = true;
+  String _sort = 'name';
+  String _reminder = 'Remind me';
+  String _board = 'Spring launch';
 
   Color get _muted => const Color(0xFF737373);
 
@@ -440,6 +446,123 @@ class _ComponentsState extends State<_Components> {
               ),
               const GlassCheckbox(label: 'Disabled', value: true, onChanged: null),
             ]),
+            _section('Surfaces', 'Select, menus, a popover, a dialog and search: glass that opens out of its control.', [
+              GlassSelect<String>(
+                label: 'Delivery',
+                placeholder: 'Choose a speed',
+                value: _speed,
+                onChanged: (v) => setState(() => _speed = v),
+                options: const [
+                  GlassSelectOption(value: 'standard', label: 'Standard'),
+                  GlassSelectOption(value: 'express', label: 'Express'),
+                  GlassSelectOption(value: 'same-day', label: 'Same day'),
+                  GlassSelectOption(value: 'pickup', label: 'Pickup (closed today)', enabled: false),
+                ],
+              ),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  GlassDropdownMenu(
+                    label: 'Options',
+                    height: 48,
+                    paddingX: 24,
+                    fontSize: 15,
+                    over: GlassPopupOver.center,
+                    trailingIcon: const GlassChevron(),
+                    items: [
+                      GlassDropdownMenuItem(icon: const Icon(Icons.edit_outlined), label: const Text('Rename'), onSelected: () {}),
+                      GlassDropdownMenuItem(icon: const Icon(Icons.copy_outlined), label: const Text('Duplicate'), onSelected: () {}),
+                      const GlassDropdownMenuSeparator(),
+                      GlassDropdownMenuItem(icon: const Icon(Icons.delete_outline), label: const Text('Delete'), destructive: true, onSelected: () {}),
+                    ],
+                  ),
+                  GlassDropdownMenu(
+                    label: 'Actions',
+                    height: 48,
+                    paddingX: 24,
+                    fontSize: 15,
+                    trailingIcon: const GlassChevron(),
+                    items: [
+                      GlassDropdownMenuItem(icon: const Icon(Icons.edit_outlined), label: const Text('Rename'), onSelected: () {}),
+                      GlassDropdownMenuItem(icon: const Icon(Icons.share_outlined), label: const Text('Share'), onSelected: () {}),
+                    ],
+                  ),
+                  GlassMenu(
+                    icon: const Icon(Icons.tune),
+                    label: 'View',
+                    items: [
+                      GlassMenuGroup(children: [
+                        const GlassMenuLabel('Show'),
+                        GlassMenuCheckboxItem(label: const Text('Sidebar'), checked: _sidebar, onChanged: (v) => setState(() => _sidebar = v)),
+                      ]),
+                      const GlassMenuSeparator(),
+                      GlassMenuRadioGroup<String>(
+                        value: _sort,
+                        onChanged: (v) => setState(() => _sort = v),
+                        children: const [
+                          GlassMenuRadioItem(value: 'name', label: Text('Name')),
+                          GlassMenuRadioItem(value: 'size', label: Text('Size')),
+                        ],
+                      ),
+                      GlassMenuSub(
+                        icon: const Icon(Icons.drive_file_move_outline),
+                        label: const Text('Move to'),
+                        items: [
+                          GlassMenuItem(label: const Text('Favourites'), onSelected: () {}),
+                          GlassMenuItem(label: const Text('Archive'), onSelected: () {}),
+                        ],
+                      ),
+                      GlassMenuItem(label: const Text('Refresh'), trailing: const GlassMenuShortcut('⌘R'), onSelected: () {}),
+                    ],
+                  ),
+                  GlassPopover(
+                    icon: const Icon(Icons.alarm),
+                    label: _reminder,
+                    children: [
+                      const GlassPopoverTitle('Remind me'),
+                      const GlassPopoverDescription('We will send one notification, then leave you alone.'),
+                      for (final t in ['In an hour', 'Tonight at 8'])
+                        GlassPopoverClose(alignment: MainAxisAlignment.start, onPressed: () => setState(() => _reminder = t), child: Text(t)),
+                    ],
+                  ),
+                  Builder(
+                    builder: (context) => GlassButton(
+                      icon: const Icon(Icons.edit_outlined),
+                      iconPosition: GlassIconPosition.start,
+                      onPressed: () async {
+                        final field = TextEditingController(text: _board);
+                        final saved = await showGlassDialog<bool>(
+                          context: context,
+                          builder: (context) => GlassDialog(
+                            children: [
+                              const GlassDialogTitle('Rename Board'),
+                              const GlassDialogDescription('Everyone on the team will see the new name.'),
+                              GlassDialogField(controller: field, semanticLabel: 'Board name'),
+                              const GlassDialogFooter(children: [
+                                GlassDialogClose<bool>(value: false, child: Text('Cancel')),
+                                GlassDialogClose<bool>(value: true, variant: GlassDialogCloseVariant.solid, child: Text('Save')),
+                              ]),
+                            ],
+                          ),
+                        );
+                        if (saved == true && field.text.trim().isNotEmpty) setState(() => _board = field.text.trim());
+                      },
+                      child: Text(_board),
+                    ),
+                  ),
+                ],
+              ),
+              LayoutBuilder(
+                builder: (context, box) => GlassSearch(
+                  label: 'Search',
+                  placeholder: 'Search',
+                  width: math.min(448, box.maxWidth),
+                  limit: 3,
+                  layers: SearchScene.layers,
+                ),
+              ),
+            ]),
           ],
         ),
       ),
@@ -585,6 +708,12 @@ class _Scenes extends StatelessWidget {
     ('Slider', 'slider', () => const SliderScene()),
     ('Switch', 'switch', () => const SwitchScene()),
     ('Checkbox', 'checkbox', () => const CheckboxScene()),
+    ('Select', 'select', () => const SelectScene()),
+    ('Dropdown Menu', 'dropdown', () => const DropdownScene()),
+    ('Popover', 'popover', () => const PopoverScene()),
+    ('Menu', 'menu', () => const MenuScene()),
+    ('Dialog', 'dialog', () => const DialogScene()),
+    ('Search', 'search', () => const SearchScene()),
   ];
 
   @override

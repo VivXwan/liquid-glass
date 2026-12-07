@@ -438,6 +438,9 @@ class _DialogSceneState extends State<DialogScene> {
 class SearchScene extends StatefulWidget {
   const SearchScene({super.key});
 
+  /// The demo's four layers, for the gallery too.
+  static List<GlassSearchLayer> get layers => _SearchSceneState.layers;
+
   @override
   State<SearchScene> createState() => _SearchSceneState();
 }
@@ -446,7 +449,7 @@ class _SearchSceneState extends State<SearchScene> {
   static const _files = ['Friday khutbah notes.md', 'Hajj checklist.pdf', 'Nawawi forty hadith.pdf', 'Ramadan plan.md', 'Sirah reading list.md', 'Zakat sheet.xlsx'];
   String? _opened;
 
-  static final _layers = [
+  static final layers = [
     const GlassSearchLayer(
       value: 'apps',
       label: 'Apps',
@@ -513,7 +516,7 @@ class _SearchSceneState extends State<SearchScene> {
                 placeholder: _opened != null ? 'Opened $_opened. Search again' : 'Search',
                 width: 448,
                 limit: 3,
-                layers: _layers,
+                layers: layers,
                 onAction: (item, layer) => setState(() => _opened = item.label),
               ),
             ),
