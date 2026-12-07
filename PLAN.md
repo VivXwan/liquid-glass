@@ -269,7 +269,15 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     copies, so each of its nine reads now takes its taps on its own turn of a spiral out to half
     the box. The example captures around the navigator, so what opens in the overlay is in the
     picture (`tool/compare/popup.mjs` drives the site's demos the same way: press, pick, frames).*
-19. **Select** (`glass-select.tsx`).
+19. ✅ **Select** (`glass-select.tsx`).
+    *Done: `GlassSelect` (options with disabled ones, value, placeholder, label above, width,
+    tempo) on `GlassPopup`'s stretch: the list as wide as the button, 12 px below it, flipped
+    above when there is no room; the options come in one after another, a chosen one is set in
+    semibold, a disabled one stays at 40%. The focus opens on the chosen option (or the first);
+    a screen reader hears a button that expands. Compared with the site's demo (`popup.mjs
+    select`) at rest, opening (100, 250 and 500 ms) and open: within 1 level at rest and 4 open
+    (p95); the motion keeps the original's shape frame by frame, a frame or two ahead of the
+    site's, whose first frames also paint its picture of the page.*
 20. **Dropdown Menu** (`glass-dropdown-menu.tsx`), opening from a button or a whole Button Group.
 21. **Popover** (`glass-popover.tsx`). The button lets go of its label and unfolds into the surface.
 22. **Menu** (`glass-menu.tsx`). Submenus, checkbox and radio items, groups and shortcuts; it pours

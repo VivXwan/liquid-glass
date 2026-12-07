@@ -17,6 +17,7 @@ import 'compare.dart';
 import 'droplet.dart';
 import 'gallery.dart';
 import 'group.dart';
+import 'popups.dart';
 import 'scroll.dart';
 import 'slide.dart';
 import 'slider.dart';
@@ -90,6 +91,7 @@ class DemoApp extends StatelessWidget {
       'slider' => const SliderScene(),
       'switch' => const SwitchScene(),
       'checkbox' => const CheckboxScene(),
+      'select' => const SelectScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };
