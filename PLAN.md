@@ -609,7 +609,7 @@ Found going back over parts D to F against the original; each done as a step of 
 36. **Release.** Golden tests from the compare scenes, API docs, README, CHANGELOG, then pub.dev
     (the name `liquid_glass_ui` to be checked).
 
-### Part H: what Flutter can add (not in the original)
+### Part H: what Flutter can add (not in the original) ✅ *(all done; 210 package tests, 10 example tests)*
 Each step: a widget or option the React kit has no counterpart for, in the kit's own look and
 motion; tests; a gallery entry and a demo screen; one commit.
 
@@ -736,6 +736,12 @@ motion; tests; a gallery entry and a demo screen; one commit.
     field") and SCENE=field.*
 48. **Testing helpers.** `package:liquid_glass_ui/testing.dart`: set up widget tests with glass
     (moving as if drawn), and wait for its motion to settle.
+    ✅ *Done: `setUpGlassTests()` (glass moves as if drawn, the adaptive quality starts afresh,
+    for every test of the file), `pumpGlass(tester, [duration])` (time in 16 ms frames, as the
+    glass's clock takes at most 1/30 s a frame), `settleGlass(tester, {timeout})` (frames until
+    nothing is scheduled; a `FlutterError` if it never rests) and `glassTestApp(child,
+    {brightness, surface, theme})`. `flutter_test` moves to the package's dependencies for it
+    (imported by tests only, so nothing of it reaches an app).*
 
 ### Measured so far
 Working out each glass's place per frame costs 4–16 µs per glass (about 0.1 ms a frame for 8–18 glass),
