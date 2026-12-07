@@ -30,6 +30,7 @@ import 'scroll.dart';
 import 'refresh.dart';
 import 'screen.dart';
 import 'sheet.dart';
+import 'context_menu.dart';
 import 'slide.dart';
 import 'slider.dart';
 import 'switch.dart';
@@ -138,6 +139,7 @@ class DemoApp extends StatelessWidget {
       'screen' => const ScreenScene(),
       'refresh' => const RefreshScene(),
       'sheet' => const SheetScene(),
+      'context' => const ContextMenuScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };

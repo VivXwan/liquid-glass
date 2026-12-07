@@ -21,6 +21,7 @@ import 'ripple.dart';
 import 'refresh.dart';
 import 'screen.dart';
 import 'sheet.dart';
+import 'context_menu.dart';
 import 'sweep.dart';
 import 'toast.dart';
 import 'tuner.dart';
@@ -796,6 +797,7 @@ class _Scenes extends StatelessWidget {
     ('Glass across routes', 'hero', () => const HeroScene()),
     ('Pull to refresh', 'refresh', () => const RefreshScene()),
     ('Sheet', 'sheet', () => const SheetScene()),
+    ('Context menu', 'context', () => const ContextMenuScene()),
     ('Tuner', 'tuner', () => const TunerScene()),
   ];
 

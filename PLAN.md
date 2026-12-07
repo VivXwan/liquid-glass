@@ -658,6 +658,16 @@ motion; tests; a gallery entry and a demo screen; one commit.
 41. **A context menu (`GlassContextMenu`).** Long-pressed (or right-clicked), the widget lifts, the
     page dims and blurs behind it, and a glass menu opens beside it; the menu's items as
     `GlassMenu`'s.
+    ✅ *Done: `GlassContextMenu(child, items, minWidth 220, lift 1.04, dim 0.18, blur 8)` and
+    `GlassContextMenu.open(context)`. A long press (with the press haptic) or a right click
+    pushes a popup route on the root navigator: the page behind blurs (sigma 8) and dims (black
+    18%, twice on a dark page); the child is built again over it where it was and grows 4% on a
+    spring that runs a touch past; the menu, the submenu's glass card (the surface glass), grows
+    from 55% out of its corner nearest the child, its items coming in one after another as in
+    `GlassMenu`. Below the child where there is room, else above, else the child is drawn up the
+    screen to make room; lined up with its leading edge, kept 12 px inside the safe area. A
+    choice, a tap off it or Escape closes it (260 ms); the child in the page is hidden until the
+    copy has settled back. Demo: "Context menu" (SCENE=context, OPEN=n to open the nth card's).*
 42. **Corners as Apple draws them.** `GlassOptics(cornerSmoothing:)`: a squircle in place of the
     round corner, in the shader's shape and in the plain look and its clips (`ClipRSuperellipse`).
 43. **Text that reads on any backdrop (`GlassVibrantText`).** Its ink chosen per pixel from what
