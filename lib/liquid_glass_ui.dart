@@ -11,6 +11,7 @@ export 'src/glass_button.dart';
 export 'src/glass_button_group.dart';
 export 'src/glass_card.dart';
 export 'src/glass_group.dart';
+export 'src/glass_haptics.dart';
 export 'src/glass_layer.dart';
 export 'src/glass_optics.dart';
 export 'src/glass_page_ripple.dart';

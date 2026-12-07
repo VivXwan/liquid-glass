@@ -17,6 +17,7 @@ import 'glass_button.dart' show GlassPressCallback;
 import 'glass_scope.dart';
 import 'glass_swap.dart';
 import 'glass_tempo.dart';
+import 'glass_haptics.dart';
 
 /// Where a [GlassSlideToConfirm] is in its action.
 enum GlassSlideState { idle, pending, success }
@@ -272,6 +273,7 @@ class _GlassSlideToConfirmState extends State<GlassSlideToConfirm> with TickerPr
   bool get _usable => !_locked && !_disabled && _state == GlassSlideState.idle;
 
   Future<void> _run() async {
+    GlassHaptic.confirm.play(context);
     setState(() {
       _failed = false;
       _state = GlassSlideState.pending;

@@ -12,6 +12,7 @@ import 'engine/glass_program.dart' show glassAssumeDrawn;
 import 'engine/render_glass.dart' show GlassStats;
 import 'engine/spring.dart';
 import 'glass_scope.dart';
+import 'glass_haptics.dart';
 
 /// The track's height in each size (controls/Switch.tsx `heights`).
 enum GlassSwitchSize {
@@ -186,7 +187,10 @@ class _GlassSwitchState extends State<GlassSwitch> with SingleTickerProviderStat
   }
 
   void _toggle(bool next) {
-    if (next != widget.value) widget.onChanged?.call(next);
+    if (next != widget.value && widget.onChanged != null) {
+      GlassHaptic.toggle.play(context);
+      widget.onChanged!(next);
+    }
     _wake();
   }
 

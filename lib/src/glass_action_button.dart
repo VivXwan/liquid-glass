@@ -11,6 +11,7 @@ import 'glass_sweep.dart';
 import 'glass_scope.dart';
 import 'glass_swap.dart';
 import 'glass_tempo.dart';
+import 'glass_haptics.dart';
 
 /// Where a [GlassActionButton] is in its action.
 enum GlassActionState { idle, pending, success }
@@ -220,6 +221,7 @@ class _GlassActionButtonState extends State<GlassActionButton> {
 
   void _run() {
     if (_state != GlassActionState.idle || _disabled) return;
+    GlassHaptic.press.play(context);
     final id = ++_runId;
     bool current() => mounted && id == _runId;
     setState(() {

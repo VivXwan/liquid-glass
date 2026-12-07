@@ -10,6 +10,7 @@ import 'glass_layer.dart';
 import 'glass_optics.dart';
 import 'glass_swap.dart';
 import 'glass_tempo.dart';
+import 'glass_haptics.dart';
 
 /// The sizes of [GlassButtonGroup] (glass-button-group.tsx `bodies`, `items`, `rules`).
 enum GlassButtonGroupSize {
@@ -479,6 +480,7 @@ class _GlassButtonGroupItemState extends State<GlassButtonGroupItem> with Single
 
   void _activate() {
     if (!_enabled) return;
+    GlassHaptic.press.play(context);
     final result = widget.onPressed!();
     if (result is Future) {
       setState(() => _pending = true);

@@ -12,6 +12,7 @@ import 'engine/glass_program.dart' show glassAssumeDrawn;
 import 'engine/render_glass.dart' show GlassStats;
 import 'engine/spring.dart';
 import 'glass_scope.dart';
+import 'glass_haptics.dart';
 
 /// The track's height in each size (controls/RangeSlider.tsx `trackHeights`).
 enum GlassSliderSize {
@@ -229,7 +230,10 @@ class _GlassSliderState extends State<GlassSlider> with SingleTickerProviderStat
     final w = widget;
     final raw = w.min + clamp01(f) * (w.max - w.min);
     final next = math.min(w.max, math.max(w.min, (raw / w.step).round() * w.step));
-    if (next != w.value) w.onChanged?.call(next);
+    if (next == w.value || w.onChanged == null) return;
+    // Each step is felt where there are few of them; a fine slider clicks only at its ends.
+    if ((w.max - w.min) / w.step <= 24 || next == w.min || next == w.max) GlassHaptic.snap.play(context);
+    w.onChanged!(next);
   }
 
   void _down(PointerDownEvent e) {

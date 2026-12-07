@@ -13,6 +13,7 @@ import 'engine/glass_program.dart';
 import 'engine/render_glass.dart';
 import 'engine/spring.dart';
 import 'glass_scope.dart';
+import 'glass_haptics.dart';
 
 /// One option of [GlassTabs]: its value, its label and an icon before it. [semanticLabel]
 /// names an option that shows only an icon.
@@ -480,7 +481,9 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
   void _choose(int i) {
     if (i < 0 || i >= widget.options.length) return;
     final v = widget.options[i].value;
-    if (v != widget.value) widget.onChanged(v);
+    if (v == widget.value) return;
+    GlassHaptic.snap.play(context);
+    widget.onChanged(v);
   }
 
   /// Glass appears under a press held on another option: it grows out of the press, already

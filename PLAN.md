@@ -439,7 +439,14 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     `lerp` runs the colour and the blur, the rest changes half-way (MaterialApp animates a theme
     change over 200 ms). The gallery's bar picks the look (LOOK= for captures); checked on macOS in
     all four. No counterpart on the site (it themes with CSS variables).*
-30. **Haptics** on snaps, toggles, a confirmed slide and a press, off with one switch in the theme.
+30. ✅ **Haptics** on snaps, toggles, a confirmed slide and a press, off with one switch in the theme.
+    *Done: `GlassHaptic` (press, toggle, snap, confirm) with `.play(context)`, which does nothing
+    where `GlassTheme.haptics` is off. A press (a light tap) on a button, an item of a button group
+    and an action button; a toggle (a light tap) on a switch and a checkbox; a snap (the selection
+    click) on a tab and a slider's step: each step where there are 24 or fewer, else only at the
+    ends; a confirmed slide (a medium tap) when the thumb reaches the end. Disabled parts and
+    keyboard changes are not felt. The gallery's look menu turns them off. The site has none to
+    compare with (the web cannot reach a phone's haptics but on Android Chrome's vibrate).*
 31. **`GlassNavigationBar` and `GlassTabBar`**, built from Tabs and Button Group, for the bottom of an app.
 32. **Glass across routes.** A glass shape that morphs from one screen into the next, Hero-style, using
     the popup's morph.

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'glass_cap.dart';
 import 'glass_scope.dart';
+import 'glass_haptics.dart';
 
 /// The box's side in each size (controls/Checkbox.tsx `boxSizes`).
 enum GlassCheckboxSize {
@@ -79,7 +80,11 @@ class _GlassCheckboxState extends State<GlassCheckbox> {
     super.dispose();
   }
 
-  void _toggle() => widget.onChanged?.call(!widget.value);
+  void _toggle() {
+    if (widget.onChanged == null) return;
+    GlassHaptic.toggle.play(context);
+    widget.onChanged!(!widget.value);
+  }
 
   void _setPressed(bool v) {
     if (_pressed != v) setState(() => _pressed = v);

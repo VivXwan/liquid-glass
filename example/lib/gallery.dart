@@ -39,6 +39,7 @@ class _GalleryPageState extends State<GalleryPage> {
   bool _dark = const bool.fromEnvironment('DARK');
   int _tab = 0;
   String _look = const String.fromEnvironment('LOOK', defaultValue: 'Clear');
+  bool _haptics = true;
 
   /// The app's glass ([GlassTheme]) for the look picked in the bar, on this page.
   GlassTheme _glass(Color page) => switch (_look) {
@@ -47,7 +48,7 @@ class _GalleryPageState extends State<GalleryPage> {
         'iOS-like' => GlassTheme.ios,
         _ => GlassTheme.clear,
       }
-          .copyWith(surface: page);
+          .copyWith(surface: page, haptics: _haptics);
 
   @override
   Widget build(BuildContext context) {
@@ -67,8 +68,12 @@ class _GalleryPageState extends State<GalleryPage> {
                 tooltip: 'Glass: $_look',
                 icon: Icon(Icons.blur_on_outlined, color: ink),
                 initialValue: _look,
-                onSelected: (v) => setState(() => _look = v),
-                itemBuilder: (_) => [for (final v in const ['Clear', 'Frosted', 'Tinted', 'iOS-like']) PopupMenuItem(value: v, child: Text(v))],
+                onSelected: (v) => setState(() => v == 'Haptics' ? _haptics = !_haptics : _look = v),
+                itemBuilder: (_) => [
+                  for (final v in const ['Clear', 'Frosted', 'Tinted', 'iOS-like']) PopupMenuItem(value: v, child: Text(v)),
+                  const PopupMenuDivider(),
+                  CheckedPopupMenuItem(value: 'Haptics', checked: _haptics, child: const Text('Haptics')),
+                ],
               ),
             if (_tab == 0)
               IconButton(
