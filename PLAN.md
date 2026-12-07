@@ -725,6 +725,15 @@ motion; tests; a gallery entry and a demo screen; one commit.
     (SCENE=appbar, SCROLL=px).*
 47. **A glass text field (`GlassTextField`).** A field of glass, one line or many, with label, hint,
     prefix and suffix, focused as the search field is.
+    ✅ *Done: `GlassTextField` (controller, focusNode, label, hint, prefix, suffix, errorText,
+    minLines, maxLines, keyboard and input action, capitalisation, obscureText, maxLength,
+    inputFormatters, the callbacks, tint, blur, optics, style). One line: a capsule 48 px high in
+    clear glass, as the search field's; more lines: a rounded box (20) that grows with them. The
+    label over it (13, semibold, muted) names it for a screen reader; the hint shows while empty;
+    a press anywhere on the glass focuses the text. Focused, a 1.5 px ring of the ink at 45% runs
+    round the edge (160 ms), red with an error, whose text is read out under it; drawn over the
+    glass, so the plain looks have it too. Disabled: at half opacity. In the gallery ("Text
+    field") and SCENE=field.*
 48. **Testing helpers.** `package:liquid_glass_ui/testing.dart`: set up widget tests with glass
     (moving as if drawn), and wait for its motion to settle.
 

@@ -42,6 +42,7 @@ export 'src/glass_switch.dart';
 export 'src/glass_tabs.dart';
 export 'src/glass_theme.dart';
 export 'src/glass_sweep.dart';
+export 'src/glass_text_field.dart';
 export 'src/glass_toast.dart';
 export 'src/glass_vibrant_text.dart';
 export 'src/glass_wave.dart' show GlassWaveStyle, GlassWaveType, GlassWavePalette;

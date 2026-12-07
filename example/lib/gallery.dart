@@ -174,6 +174,7 @@ class _ComponentsState extends State<_Components> {
   bool _wifi = false;
   bool _remember = true;
   bool _circle = false;
+  String? _mantraError;
   bool _terms = false;
   int _taps = 0;
   String? _speed;
@@ -500,6 +501,18 @@ class _ComponentsState extends State<_Components> {
                 onChanged: (v) => setState(() => _terms = v),
               ),
               const GlassCheckbox(label: 'Disabled', value: true, onChanged: null),
+            ]),
+            _section('Text field', 'A field of glass; focused, a ring runs round it.', [
+              const GlassTextField(label: 'Seeker', hint: 'Your name', prefix: Icon(Icons.person_outline)),
+              GlassTextField(
+                label: 'Mantra',
+                hint: 'Om …',
+                textInputAction: TextInputAction.done,
+                errorText: _mantraError,
+                onChanged: (v) => setState(() => _mantraError = v.isNotEmpty && !v.toLowerCase().startsWith('om') ? 'A mantra here begins with Om' : null),
+                suffix: const Icon(Icons.graphic_eq),
+              ),
+              const GlassTextField(label: 'Reflection', hint: 'What stayed with you from the Gita today?', maxLines: null, minLines: 3),
             ]),
             _section('Surfaces', 'Select, menus, a popover, a dialog and search: glass that opens out of its control.', [
               GlassSelect<String>(
