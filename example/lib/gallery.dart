@@ -16,6 +16,7 @@ import 'group.dart';
 import 'main.dart' show DemoPage;
 import 'popups.dart';
 import 'ripple.dart';
+import 'toast.dart';
 import 'slide.dart';
 import 'slider.dart';
 import 'switch.dart';
@@ -572,6 +573,10 @@ class _ComponentsState extends State<_Components> {
               LayoutBuilder(builder: (context, box) => AccordionScene.pills(width: math.min(576, box.maxWidth), height: 470)),
               LayoutBuilder(builder: (context, box) => AccordionScene.tiles(width: math.min(448, box.maxWidth))),
             ]),
+            _section('Toast', 'Notify: the page leans in where the toast will stand, and a ripple runs out as it arrives. A press opens the pile into a list; swipe one away.', [
+              LayoutBuilder(builder: (context, box) => SizedBox(width: math.min(720, box.maxWidth), height: 440, child: MediaQuery.removePadding(context: context, removeTop: true, removeBottom: true, child: const ClipRect(child: ToastScene())))),
+              LayoutBuilder(builder: (context, box) => SizedBox(width: math.min(720, box.maxWidth), height: 440, child: MediaQuery.removePadding(context: context, removeTop: true, removeBottom: true, child: const ClipRect(child: ToastScene(kind: 'types'))))),
+            ]),
           ],
         ),
       ),
@@ -726,6 +731,8 @@ class _Scenes extends StatelessWidget {
     ('Accordion', 'accordion', () => const AccordionScene(kind: 'pills')),
     ('Accordion, tiles', 'accordion', () => const AccordionScene(kind: 'tiles')),
     ('Page ripple', 'ripple', () => const RippleScene()),
+    ('Toast', 'toast', () => const ToastScene(kind: '')),
+    ('Toast, types', 'toast', () => const ToastScene(kind: 'types')),
   ];
 
   @override

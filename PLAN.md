@@ -378,8 +378,23 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     on macOS: the lean, the crest with its colour edges, and the fade at the field's end; compared
     with the site with the toast that brings it (step 27). Not ported: `warmLean` (nothing to warm:
     no picture is taken).*
-27. **Toast** (`glass-toast.tsx`). It arrives out of that ripple; toasts stack, open into a list under
+27. ✅ **Toast** (`glass-toast.tsx`). It arrives out of that ripple; toasts stack, open into a list under
     glass buttons, and are swiped away.
+    *Done: `GlassToasts` is the queue (newest first; `show`, `success`/`info`/`warning`/`error`/
+    `loading`, `promise`, `update`, `dismiss`, and why each went), `GlassToaster` hosts it over the
+    page. Each toast is a 360-wide glass card (radius 22) 16 px in from its corner; three show, the
+    rest wait. In a pile each one behind sits 10 px further and 5% smaller; a press opens a list
+    10 apart under a 44 px header (the title, Show less, Clear, which shows its word on hover). The
+    newest arrives out of the page ripple: the page leans in where it will stand, 48 ms after it is
+    sent, and it springs up from 0.8 (k 256, c 19.2) as the lean lets go. It leaves in 150 ms,
+    blurring and growing to 1.03, or slides off the way it was swiped (40 px, or a 0.3 px/ms flick;
+    up for the top, and towards its own side). Five seconds each (loading: until it changes),
+    paused under the pointer, focus, a swipe, or a hidden app; a promise turns into its answer in
+    place and starts its time again. The corner close shows on hover or focus, and always on a phone
+    with no mouse. Under reduced motion toasts are simply there and simply gone. Compared on macOS
+    with the site, which has the UI SDK's numbers: one toast's size and place, the arrival at 250,
+    400 and 1500 ms after the press (the ripple with it), the pile and the open list, all within
+    1 px.*
 28. **Sweep** (`glass-sweep.ts`, `glass-wave-model.ts`, `glass-wave-renderer.ts`). A wave of colour crosses
     the screen, bending and blurring the page, and the next page is behind it. It becomes a page
     transition (`GlassSweepRoute` and a `sweepTo()` call). The wave is Jakub Antalik's Distortion Waves (MIT):

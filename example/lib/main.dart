@@ -11,6 +11,7 @@ import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 import 'accordion.dart';
 import 'action.dart';
 import 'ripple.dart';
+import 'toast.dart';
 import 'badge.dart';
 import 'card.dart';
 import 'choice.dart';
@@ -104,6 +105,7 @@ class DemoApp extends StatelessWidget {
       'search' => const SearchScene(),
       'accordion' => const AccordionScene(),
       'ripple' => const RippleScene(),
+      'toast' => const ToastScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };
