@@ -29,5 +29,7 @@ export 'src/glass_dropdown_menu.dart';
 export 'src/glass_menu.dart' hide menuEntries;
 export 'src/glass_switch.dart';
 export 'src/glass_tabs.dart';
+export 'src/glass_sweep.dart';
 export 'src/glass_toast.dart';
+export 'src/glass_wave.dart' show GlassWaveStyle, GlassWaveType, GlassWavePalette;
 export 'src/glass_tempo.dart';

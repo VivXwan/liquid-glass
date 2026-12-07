@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -11,6 +12,7 @@ import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 import 'accordion.dart';
 import 'action.dart';
 import 'ripple.dart';
+import 'sweep.dart';
 import 'toast.dart';
 import 'badge.dart';
 import 'card.dart';
@@ -49,6 +51,7 @@ import 'tabs.dart';
 ///   STATS_MS=ms                 how long GLASS_STATS watches (default 900)
 ///   HOVER=label                 rest a mouse on the Text `label` for HOVER_WAIT ms (default 1200)
 ///   HOVER_AT=x,y                or at this point
+///   SHOTS=ms,ms,...             with LET_GO: a capture at each of these times after letting go, NAME-ms.png
 ///   PRESS2=label, LET_GO2=ms    after the first press, press `label` too and let go (Start over)
 ///   FRAMES=k                    with PRESS and LET_GO: let go at once, then capture exactly k
 ///                               frames of 1/60 s later (tabs.mjs FRAMES=k drives the site the same way)
@@ -70,6 +73,7 @@ const _hoverAt = String.fromEnvironment('HOVER_AT');
 const _hoverWait = int.fromEnvironment('HOVER_WAIT', defaultValue: 1200);
 const _press2 = String.fromEnvironment('PRESS2');
 const _letGo2 = int.fromEnvironment('LET_GO2', defaultValue: -1);
+const _shots = String.fromEnvironment('SHOTS');
 // After the presses: type this into the focused text field, then wait TYPE_AT ms.
 const _type = String.fromEnvironment('TYPE');
 const _typeAt = int.fromEnvironment('TYPE_AT', defaultValue: 1500);
@@ -106,6 +110,7 @@ class DemoApp extends StatelessWidget {
       'accordion' => const AccordionScene(),
       'ripple' => const RippleScene(),
       'toast' => const ToastScene(),
+      'sweep' => const SweepScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };
@@ -276,6 +281,22 @@ class _CaptureState extends State<_Capture> {
     }
     final boundary =
         _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    if (_shots.isNotEmpty) {
+      // A series, timed from the moment the press was let go (LET_GO of it already spent).
+      final clock = Stopwatch()..start();
+      final base = _capture.replaceAll('.png', '');
+      for (final ms in _shots.split(',').map(int.parse)) {
+        final wait = ms - math.max(0, _letGo) - clock.elapsedMilliseconds;
+        if (wait > 0) await Future<void>.delayed(Duration(milliseconds: wait.toInt()));
+        final at = clock.elapsedMilliseconds + math.max(0, _letGo);
+        final shot = await boundary.toImage(pixelRatio: _dpr);
+        final png = await shot.toByteData(format: ui.ImageByteFormat.png);
+        final file = File('${Directory.systemTemp.path}/$base-$ms.png');
+        await file.writeAsBytes(png!.buffer.asUint8List());
+        stdout.writeln('shot ${file.path} at $at');
+      }
+      exit(0);
+    }
     final image = await boundary.toImage(pixelRatio: _dpr);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     final out = File('${Directory.systemTemp.path}/$_capture');

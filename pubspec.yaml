@@ -21,3 +21,4 @@ flutter:
     - shaders/liquid_glass.frag
     - shaders/control_lens.frag
     - shaders/gather.frag
+    - shaders/wave.frag

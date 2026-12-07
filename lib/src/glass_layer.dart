@@ -1228,7 +1228,12 @@ class _GlassDropState extends State<GlassDrop> {
   _GlassLayerState? _layer;
   final _key = GlobalKey();
 
-  RenderBox? get box => _key.currentContext?.findRenderObject() as RenderBox?;
+  // (Read off the element as it is: a droplet whose element has just gone, mid-frame, is measured
+  // as unattached and passed over, where findRenderObject would assert.)
+  RenderBox? get box {
+    final r = (_key.currentContext as Element?)?.renderObject;
+    return r is RenderBox ? r : null;
+  }
 
   @override
   void didChangeDependencies() {

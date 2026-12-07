@@ -16,6 +16,7 @@ import 'group.dart';
 import 'main.dart' show DemoPage;
 import 'popups.dart';
 import 'ripple.dart';
+import 'sweep.dart';
 import 'toast.dart';
 import 'slide.dart';
 import 'slider.dart';
@@ -577,6 +578,10 @@ class _ComponentsState extends State<_Components> {
               LayoutBuilder(builder: (context, box) => SizedBox(width: math.min(720, box.maxWidth), height: 440, child: MediaQuery.removePadding(context: context, removeTop: true, removeBottom: true, child: const ClipRect(child: ToastScene())))),
               LayoutBuilder(builder: (context, box) => SizedBox(width: math.min(720, box.maxWidth), height: 440, child: MediaQuery.removePadding(context: context, removeTop: true, removeBottom: true, child: const ClipRect(child: ToastScene(kind: 'types'))))),
             ]),
+            _section('Sweep', 'A page that turns behind a wave of colour: it leans in while the work runs, and the next page is behind the wave. Each turns its own box here; put GlassSweep over the app for a whole screen.', [
+              LayoutBuilder(builder: (context, box) => SizedBox(width: math.min(720, box.maxWidth), height: 420, child: const ClipRect(child: SweepScene(kind: 'offer')))),
+              LayoutBuilder(builder: (context, box) => SizedBox(width: math.min(720, box.maxWidth), height: 560, child: const ClipRect(child: SweepScene(kind: 'options')))),
+            ]),
           ],
         ),
       ),
@@ -733,6 +738,9 @@ class _Scenes extends StatelessWidget {
     ('Page ripple', 'ripple', () => const RippleScene()),
     ('Toast', 'toast', () => const ToastScene(kind: '')),
     ('Toast, types', 'toast', () => const ToastScene(kind: 'types')),
+    ('Sweep', 'sweep', () => const SweepScene(kind: 'offer')),
+    ('Sweep, options', 'sweep', () => const SweepScene(kind: 'options')),
+    ('Sweep, a route', 'sweep', () => const SweepScene(kind: 'route')),
   ];
 
   @override

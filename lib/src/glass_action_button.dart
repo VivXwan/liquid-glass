@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'engine/glass_program.dart';
 import 'glass_button.dart' show GlassPressCallback;
 import 'glass_layer.dart';
+import 'glass_sweep.dart';
 import 'glass_scope.dart';
 import 'glass_swap.dart';
 import 'glass_tempo.dart';
@@ -55,7 +56,17 @@ enum GlassActionButtonSize {
 /// over"). A [Text] label changes letter by letter, each coming out of a blur and the dark; any
 /// other label rises in as one piece.
 ///
-/// The original's `sweep` (the page turning on a success) comes with the sweep itself.
+/// [sweep] is for the one action that turns the whole page (Pay, Publish, Sign in): under a
+/// [GlassSweep], the page leans in while the action runs, and when it succeeds a wave crosses the
+/// screen with the next page behind it; the success lands inside the turn, behind the wave.
+///
+/// ```dart
+/// GlassActionButton(
+///   onAction: pay,
+///   sweep: GlassActionSweep(from: GlassSweepFrom.center, change: () => setState(() => paid = true)),
+///   child: const Text('Pay now'),
+/// )
+/// ```
 class GlassActionButton extends StatefulWidget {
   const GlassActionButton({
     super.key,
@@ -76,7 +87,12 @@ class GlassActionButton extends StatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.sweep,
   });
+
+  /// Turns the page behind a wave on a success ([GlassSweep]). Where no sweep can play, the
+  /// success lands and [GlassActionSweep.change] runs as they would without it.
+  final GlassActionSweep? sweep;
 
   /// The idle label; also what a screen reader calls the button.
   final Widget child;
@@ -126,6 +142,23 @@ class GlassActionButton extends StatefulWidget {
 
   @override
   State<GlassActionButton> createState() => _GlassActionButtonState();
+}
+
+/// The page's turn on a [GlassActionButton]'s success ([GlassSweep.turn]), with the action as its
+/// work.
+@immutable
+class GlassActionSweep {
+  const GlassActionSweep({this.change, this.from, this.colors, this.tune});
+
+  /// What turns the page (a route pushed, a state set), with the success.
+  final FutureOr<void> Function()? change;
+
+  /// Where the wave comes from. Default: the [GlassSweep]'s own.
+  final GlassSweepFrom? from;
+
+  /// Four colours of your own, from the back of the wake to its front. Default: the [GlassSweep]'s.
+  final List<Color>? colors;
+  final GlassSweepTune? tune;
 }
 
 // Merged, the icon moves this far in from the droplet's centre (glass-action-button.tsx `MERGED_SHIFT`).
@@ -195,7 +228,41 @@ class _GlassActionButtonState extends State<GlassActionButton> {
       _state = GlassActionState.pending;
     });
     // An action that throws at once fails as one whose Future fails does.
-    Future.sync(widget.onAction!).then(
+    final work = Future.sync(widget.onAction!);
+    final turn = widget.sweep;
+    if (turn != null) {
+      void fail(Object error, StackTrace stack) {
+        if (current()) {
+          setState(() {
+            _state = GlassActionState.idle;
+            _failed = true;
+          });
+        }
+        widget.onActionError?.call(error, stack);
+      }
+
+      // The page turns on the success: it lands inside the sweep's change, with the caller's own,
+      // so that it is behind the wave and not ahead of it.
+      FutureOr<void> change() {
+        if (current()) {
+          setState(() {
+            _state = GlassActionState.success;
+            _landed++;
+          });
+        }
+        return turn.change?.call();
+      }
+
+      // Clear glass shows the page: kept clear of the ring it would be a hole in the wave.
+      final played = GlassSweep.turn(context, control: context, from: turn.from, colors: turn.colors, tune: turn.tune, work: work, change: change, keepClear: widget.material != GlassMaterial.clear);
+      if (played) {
+        work.then((_) {}, onError: fail);
+      } else {
+        work.then((_) => change(), onError: fail);
+      }
+      return;
+    }
+    work.then(
       (_) {
         if (!current()) return;
         setState(() {

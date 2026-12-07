@@ -3,7 +3,7 @@ import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
 /// The original's Action Button demo (src/docs/demos/glass-action-button-basic.tsx): Deploy to
 /// production, tinted blue, and Start over under it. 480 × 200 at the top-left, the button 50 px
-/// from the top, as tool/compare/action.mjs crops the site. The demo's sweep comes with step 28.
+/// from the top, as tool/compare/action.mjs crops the site. Its sweep is in sweep.dart.
 class ActionScene extends StatefulWidget {
   const ActionScene({super.key});
 

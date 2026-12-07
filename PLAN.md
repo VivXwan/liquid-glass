@@ -186,7 +186,7 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     without it the merged body came out ~15 px narrower than the site's. A screen reader hears the
     idle label as the name and the state as a live region. Compared with the site (its sweep turned
     off, action.mjs) at rest, pending, success, after Start over and plain: they match, the body
-    within the few px Geist lays out wider. The sweep (`sweep`) comes with step 28.*
+    within the few px Geist lays out wider. The sweep (`sweep`) came with step 28.*
 13. ✅ **Slide to Confirm** (`glass-slide-to-confirm.tsx`). A glass thumb dragged along a track; it springs back
     if let go early and runs the action at the end.
     *Done: `GlassSlideToConfirm` (four sizes; pending, success and error labels, threshold,
@@ -395,10 +395,35 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     with the site, which has the UI SDK's numbers: one toast's size and place, the arrival at 250,
     400 and 1500 ms after the press (the ripple with it), the pile and the open list, all within
     1 px.*
-28. **Sweep** (`glass-sweep.ts`, `glass-wave-model.ts`, `glass-wave-renderer.ts`). A wave of colour crosses
+28. ✅ **Sweep** (`glass-sweep.ts`, `glass-wave-model.ts`, `glass-wave-renderer.ts`). A wave of colour crosses
     the screen, bending and blurring the page, and the next page is behind it. It becomes a page
     transition (`GlassSweepRoute` and a `sweepTo()` call). The wave is Jakub Antalik's Distortion Waves (MIT):
     its notice joins THIRD_PARTY_NOTICES.md.
+    *Done: `GlassSweep` goes over what turns (the app's navigator, through `MaterialApp.builder`).
+    `GlassSweep.turn(context, change:, work:, control:, from:, colors:)` leans the page in
+    (`GlassPageRipple.leanOf`) towards where the wave comes from, to 1.35 over the 1.5 s the work is
+    given at least, strikes it to 1.8 in what is left of 700 ms, and turns it: a picture of the old
+    page is held over the live page while `change` runs (200 ms at most, else the wave runs over the
+    next page alone), the next page's picture is taken under it, and the wave leaves at once while
+    the lean lets go over 240 ms. `glass_wave.dart` is his timeline line for line (the front, the
+    particles, the lumps on the edges) and `shaders/wave.frag` his renderer's main pass (the lens
+    with its colour split, the progressive blur from a near and a far blurred copy of each picture,
+    the colour on the front and the edges); the old page is cut along the front, a little behind
+    it, as the kit cuts its view transition. From the top or the right it is his wave in a mirror.
+    A ring (`center`) comes out from under the control, which stays live and clear of it (with its
+    glass's overflow) until the old page has gone. `sweepTo(context, route)` pushes a route
+    (`GlassSweepRoute`: no transition of its own) behind it, or pushes it as it is where nothing can
+    play (reduced motion, no shaders); `GlassActionButton.sweep` turns the page on a success, which
+    lands inside the turn. Demos (`SCENE=sweep`): an offering of daana (a green ring from the
+    button), the options (where from, six colour sets) turning one line of the Brihadaranyaka
+    Upanishad into the next, and the verses as routes. Compared on macOS with the site's Pay now
+    (sweep.mjs, shots at the same ms): the lean, the ring opening green and blurred from under the
+    button, the colour left on the edges and gone by 3.6 s; ours turns ~0.4 s sooner, the time the
+    browser takes for its view transition and its pictures. Not ported: the band (the kit's fallback
+    without WebGL2, which Flutter does not need), `pullPage` (a slide's pull leaning the page in
+    before its sweep), `sink`, `warmSweep`, and the lean cut to the old page (it bends the next page
+    too as it lets go, for its 240 ms). Fixed on the way: a droplet measured mid-frame after its
+    element had gone asserted (GlassLayer).*
 
 ### Part F: extras
 
