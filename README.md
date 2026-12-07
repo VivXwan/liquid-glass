@@ -1,30 +1,19 @@
 # liquid_glass_ui
 
-Liquid glass widgets for Flutter, drawn with a fragment shader over the real backdrop: the glass
-bends what lies behind it at its rim, splits its colours a little, frosts it, lights its rim, and
-melts into neighbouring glass. Buttons swell and follow a drag, menus grow out of their controls
-on one spring, and a page leans in and ripples when something lands on it.
+Liquid glass widgets for Flutter, drawn with a fragment shader over the real backdrop. The glass
+does several things:
+- it bends what lies behind it at its rim, splits its colours a little and frosts it;
+- it lights its rim, and melts into nearby glass;
+- buttons swell and follow a drag;
+- menus and selects grow out of their controls;
+- the page can lean in and ripple when something lands on it.
 
-A port of [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) by Bilal Abdullah Gürşen
-(React and WebGL2, MIT), matched to the original
-[demo site](https://liquidglass.onemorethink.dev) capture by capture. It also adds widgets that
-the original doesn't have (see [Beyond the original](#beyond-the-original)).
-
-- [Install](#install)
-- [Start](#start)
-- [Widgets](#widgets)
-- [Beyond the original](#beyond-the-original)
-- [Theming and tuning](#theming-and-tuning)
-- [Platforms and fallbacks](#platforms-and-fallbacks)
-- [Accessibility](#accessibility)
-- [Performance](#performance)
-- [Testing your app](#testing-your-app)
-- [The example app](#the-example-app)
-- [Credits](#credits)
+It is a port of [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) by Bilal Abdullah
+Gürşen (React and WebGL2, MIT). It was compared against the original's
+[demo site](https://liquidglass.onemorethink.dev) widget by widget. It also adds widgets the
+original doesn't have (see [Beyond the original](#beyond-the-original)).
 
 ## Install
-
-The package is not on pub.dev yet. Depend on it from git:
 
 ```yaml
 dependencies:
@@ -32,49 +21,46 @@ dependencies:
     git: https://github.com/VivXwan/liquid-glass.git
 ```
 
-It needs Flutter 3.47 or later and Dart 3.13 or later.
+It needs Flutter 3.47 or later.
 
 ## Start
 
 ```dart
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
-MaterialApp(
-  // Optional app-wide parts: toasts, the page ripple, the colour sweep.
-  builder: (context, child) => GlassToaster(child: GlassPageRipple(child: GlassSweep(child: child!))),
-  home: GlassScope(                         // once, near the top: the page colour and pointer light
-    surface: const Color(0xFFECECEE),
-    child: Scaffold(
-      body: Center(
-        child: GlassButton(onPressed: () {}, child: const Text('Begin')),
-      ),
-    ),
-  ),
-);
+GlassScope(
+  surface: const Color(0xFFECECEE), // the page colour the glass sits on
+  child: GlassButton(onPressed: () {}, child: const Text('Begin')),
+)
 ```
 
-`GlassScope` tells the glass the colour of the page it sits on: clear glass is tinted white on a
-light page and black on a dark one. Leave out `surface` to use the theme's
+Put one `GlassScope` near the top of the app. It tells the glass the colour of the page under it
+(clear glass is tinted white on a light page and black on a dark one) and tracks the pointer for
+the rim light. Without `surface` it takes `GlassTheme.surface`, or else the theme's
 `scaffoldBackgroundColor`.
 
-## Widgets
+Toasts, the page ripple and the colour sweep each wrap the app once, in `MaterialApp.builder`:
 
-Every widget follows light and dark pages, reduced motion, text direction and the screen reader.
+```dart
+MaterialApp(builder: (context, child) => GlassToaster(child: child!))
+```
+
+## Widgets
 
 ### Controls
 
 | Widget | What it is |
 |---|---|
-| `GlassButton` | Clear or tinted glass, sizes `sm` to `xl`. Press and drag it: it follows, stretches and lights where it is pressed. |
-| `GlassButtonGroup` | Several buttons in one body of glass; labels reveal and merge. `GlassButtonGroupItem`, `GlassButtonGroupSeparator`, `GlassButtonGroupText`. |
-| `GlassActionButton` | A button that works: its arrow floats off as a droplet while the `Future` runs, then lands as a tick (or sweeps the page with `GlassActionSweep`). |
-| `GlassSlideToConfirm` | Drag the thumb to the end and let go; pending and success labels follow the `Future`. |
-| `GlassSwitch` | Its knob swells into a lens as it crosses. |
-| `GlassCheckbox` | A cap of glass over the box; press and hold it. |
+| `GlassButton` | Clear or tinted glass, in sizes `sm` to `xl`. Pressed and dragged, it follows the finger, stretches and lights up. |
+| `GlassButtonGroup` | Several buttons in one body of glass (`GlassButtonGroupItem`, `GlassButtonGroupSeparator`, `GlassButtonGroupText`). |
+| `GlassActionButton` | A button for one async action. Its arrow is a droplet that melts into the body while the action runs (a spinner turns), then a check draws itself in. |
+| `GlassSlideToConfirm` | Drag the thumb to the end and let go. Its pending and success labels follow the `Future`. |
+| `GlassSwitch` | A switch whose knob swells into a lens as it crosses. |
+| `GlassCheckbox` | A checkbox with a cap of glass over the box. |
 | `GlassSlider` | A small pill at rest that opens into a lens while dragged. |
-| `GlassTabs<T>` | Segmented choice: the selection is a lens that slides, and can be dragged across. |
+| `GlassTabs<T>` | A segmented choice: the selection is a lens that slides and can be dragged across. |
 | `GlassBadge` | A small pill whose text flows through the glass. |
-| `GlassTextField` | A field of glass with label, hint, prefix, suffix, error, one line or many; a ring when focused. |
+| `GlassTextField` | A text field of glass (label, hint, prefix, suffix, error; one line or many) with a ring when focused. |
 
 ```dart
 GlassActionButton(
@@ -82,7 +68,7 @@ GlassActionButton(
   color: const Color(0xFF0A6CFF),
   pendingLabel: const Text('Offering'),
   successLabel: const Text('Offered'),
-  onAction: offer,            // return the Future: pending lasts until it completes
+  onAction: offer, // return the Future: pending lasts until it completes
   child: const Text('Offer'),
 )
 
@@ -92,57 +78,47 @@ GlassTabs<String>(
   onChanged: (v) => setState(() => range = v),
   options: const [GlassTabOption(value: 'day', label: 'Day'), GlassTabOption(value: 'week', label: 'Week')],
 )
-
-GlassSwitch(value: on, onChanged: (v) => setState(() => on = v))
-GlassSlider(value: volume, onChanged: (v) => setState(() => volume = v))
-GlassTextField(label: 'Name', hint: 'As on the scroll', prefix: const Icon(Icons.person_outline))
 ```
 
-### Surfaces that open out of their control
+### Menus, selects and dialogs
 
 | Widget | What it is |
 |---|---|
-| `GlassSelect<T>` | A select whose list swells out of the control on a neck that thins and snaps. |
+| `GlassSelect<T>` | A select whose list swells out of the whole button, holds on by a neck that thins and snaps, and closes by the same motion backwards. |
 | `GlassDropdownMenu` | A menu of actions that is one body of glass with its control. |
-| `GlassMenu` | A menu with groups, labels, shortcuts, check and radio items, and submenus (`GlassMenuItem`, `GlassMenuGroup`, `GlassMenuLabel`, `GlassMenuCheckboxItem`, `GlassMenuRadioGroup`, `GlassMenuSub`, `GlassMenuSeparator`, `GlassMenuShortcut`). |
-| `GlassPopover` | A card that grows out of its button. |
-| `GlassSearch` | A search field whose result layers bud off its end as droplets; ranked, with completion, and slow sources (`GlassSearchLayer`, `GlassSearchItem`). |
-| `showGlassDialog` / `GlassDialog` | A dialog pane over a dimmed page (`GlassDialogTitle`, `GlassDialogDescription`, `GlassDialogField`, `GlassDialogFooter`, `GlassDialogClose`). |
-| `GlassPopup` | The engine under all of these, for surfaces of your own. |
+| `GlassMenu` | A menu with groups, labels, shortcuts, check and radio items and submenus (`GlassMenuItem`, `GlassMenuGroup`, `GlassMenuLabel`, `GlassMenuShortcut`, `GlassMenuCheckboxItem`, `GlassMenuRadioGroup`, `GlassMenuSub`, `GlassMenuSeparator`). |
+| `GlassPopover` | Your own content, which its button unfolds into. |
+| `GlassSearch` | A search field whose result layers (`GlassSearchLayer`, `GlassSearchItem`) bud off its end as droplets. Results are ranked and completed as you type, and can come from a `Future`. |
+| `showGlassDialog`, `GlassDialog` | A dialog pane over a dimmed page (`GlassDialogTitle`, `GlassDialogDescription`, `GlassDialogField`, `GlassDialogFooter`, `GlassDialogClose`). |
+| `GlassPopup` | The engine under the select, dropdown menu, menu and popover, for surfaces of your own. |
 
 ```dart
-GlassMenu(
-  label: 'View',
-  items: [
-    GlassMenuItem(icon: const Icon(Icons.bookmark_border), label: const Text('Save verse'), onSelected: save),
-    const GlassMenuSeparator(),
-    GlassMenuItem(label: const Text('Remove'), destructive: true, onSelected: remove),
-  ],
-)
-
 showGlassDialog(
   context: context,
   builder: (context) => const GlassDialog(children: [
     GlassDialogTitle('Begin the recitation?'),
     GlassDialogDescription('All eighteen chapters, in order.'),
-    GlassDialogFooter(children: [GlassDialogClose(child: Text('Not now')), GlassDialogClose(value: true, child: Text('Begin'))]),
+    GlassDialogFooter(children: [
+      GlassDialogClose(child: Text('Not now')),
+      GlassDialogClose(value: true, child: Text('Begin')),
+    ]),
   ]),
 );
 ```
 
-### Cards, layout and motion
+### Cards, groups and motion
 
 | Widget | What it is |
 |---|---|
 | `GlassCard` | Frosted, clear or tinted glass around content. |
-| `GlassAccordion` | Pills that grow into cards, and tiles that part to let one open (`GlassAccordionList`, `GlassAccordionItem`, previous/next/close controls). |
-| `GlassGroup` | Glass inside it melts together where it comes near (cohesion). |
-| `GlassBackdropGroup` | Glass in it shares one backdrop read: cheaper for long lists of glass. |
-| `GlassHero` | Glass that flies between routes, morphing its shape (`GlassMorphTween`, `GlassHeroRoute`). |
-| `GlassToaster` / `GlassToasts` | Toasts that land with the page leaning in; a press fans the pile into a list; swipe one away; promises. |
-| `GlassPageRipple` | The page leans in where something lands and a ripple runs out (`GlassPageRipple.gather`). |
-| `GlassSweep` | A page turned behind a wave of colour while work runs (`sweepTo`, `GlassSweep.turn`, `GlassSweepRoute`, `GlassSweepPull`). |
-| `GlassLayer` | The glass itself, around any child: the base of every widget above. |
+| `GlassAccordion` | Pills that grow into cards, or tiles that part to let one open (`GlassAccordionList`, `GlassAccordionItem`, `GlassAccordionPrevious`, `GlassAccordionNext`, `GlassAccordionClose`). |
+| `GlassGroup` | Buttons inside it melt into one another when they come within reach. |
+| `GlassBackdropGroup` | Glass inside it reads one copy of the screen instead of one each, for lists of glass cards that don't lie over other glass. |
+| `GlassHero` | A shape of glass that flies from one route to the next, morphing as it goes (`GlassMorphTween`, `GlassHeroRoute`). |
+| `GlassToaster`, `GlassToasts` | Toasts. The page leans in where one will land; a press opens the pile into a list; swipe one away. Toasts can follow a `Future` (`promise`). |
+| `GlassPageRipple` | Press the page: it leans in, lets go, and a ripple runs out. |
+| `GlassSweep` | A page that turns behind a wave of colour while work runs (`sweepTo`, `GlassSweep.turn`, `GlassSweepRoute`, `GlassSweepPull`). |
+| `GlassLayer` | The glass itself, around any child: the base of the widgets above. |
 
 ```dart
 GlassToasts.page.promise(
@@ -155,19 +131,19 @@ GlassToasts.page.promise(
 
 ## Beyond the original
 
-These widgets are not in the React original. Flutter makes them possible, and they follow iOS 26.
+These widgets are not in the original.
 
 | Widget | What it is |
 |---|---|
-| `GlassNavigationBar` | The bottom bar: places in a capsule, the shown one on a sliding lens, actions beside it in glass of their own. Pass `minimized`, or wrap the screen in `GlassScrollMinimize`, and it folds into a round pill of the shown place as the page scrolls down and opens again as it scrolls back. |
-| `GlassTabBar` | A `TabBar` of glass under an `AppBar`, following its `TabController` both ways. |
-| `GlassSliverAppBar` | A large title that folds into the bar as the page scrolls, round glass back and action buttons, and a soft scroll edge that comes in as the page passes under. |
-| `showGlassSheet` | A bottom sheet of glass with detents, a grabber, and a morph out of the control that opened it. |
-| `GlassContextMenu` | Long-press or right-click: the widget lifts over a blurred, dimmed page and a glass menu opens beside it. |
-| `GlassRefreshIndicator` | Pull to refresh with a drop of glass that hangs from the top on a neck, lets go, turns while the work runs, and melts back. |
-| `GlassShape` | Clear glass of any rounded shape you give it, with a second body melted into it. |
-| `GlassVibrantText` | Text inked per pixel from what lies behind it: dark over light, light over dark, taking some of the backdrop's hue. |
-| `GlassHaptic` | Haptics matched to the glass's motion (press, toggle, snap, confirm); off with `GlassTheme.haptics`. |
+| `GlassNavigationBar` | The bottom bar: places in a capsule of glass with the shown one on a sliding lens, and actions beside it. With `minimized`, or under a `GlassScrollMinimize`, it folds into a round pill of the shown place as the page scrolls down, and opens again as it scrolls back. |
+| `GlassTabBar` | A tab bar of glass for an `AppBar`, following its `TabController` both ways. |
+| `GlassSliverAppBar` | A large title that folds into the bar as the page scrolls. Round glass back and action buttons. The page under the bar is softened once it scrolls under. |
+| `showGlassSheet` | A bottom sheet of glass with detents and a grabber, grown out of the control that opened it. |
+| `GlassContextMenu` | Long-press or right-click: the widget lifts over a blurred, dimmed page, and a glass menu opens beside it. |
+| `GlassRefreshIndicator` | Pull to refresh with a drop of glass. It hangs from the top on a neck, lets go, turns while the work runs, then melts back. |
+| `GlassShape` | Clear glass of a rounded shape you give it, with a second body melted into it. |
+| `GlassVibrantText` | Text inked per pixel from what lies behind it: dark over light, light over dark. |
+| `GlassHaptic` | A light tap of the phone on presses, toggles, snaps and a confirmed slide. Off with `GlassTheme(haptics: false)`. |
 
 ```dart
 GlassScrollMinimize(
@@ -185,25 +161,16 @@ GlassScrollMinimize(
   ),
 )
 
-GlassContextMenu(
-  items: [GlassMenuItem(icon: const Icon(Icons.copy_rounded), label: const Text('Copy'), onSelected: copy)],
-  child: const VerseCard(),
-)
-
-GlassRefreshIndicator(onRefresh: reload, child: ListView(children: sayings))
-
 showGlassSheet(
   context: context,
-  from: context,                              // grows out of the control
-  detents: const [0.5, 1],
+  from: context, // grows out of this control
   builder: (context, scroll) => ListView(controller: scroll, children: chapters),
 );
 ```
 
 ## Theming and tuning
 
-`GlassTheme` is a `ThemeExtension`, so the whole app's glass is set in one place and animates with
-the theme:
+`GlassTheme` is a `ThemeExtension`, so the glass of the whole app can be set in one place:
 
 ```dart
 MaterialApp(
@@ -212,54 +179,70 @@ MaterialApp(
 )
 ```
 
-- **Looks:** `GlassTheme.clear` (the default, as the original), `GlassTheme.frosted`,
-  `GlassTheme.tinted(color)`, and `GlassTheme.ios` (a rounded bezel that bends the page in at the
-  rim, split colours, a lit rim, and smoothed corners).
-- **`GlassOptics`** tunes any glass, under the theme's own:
-  - the bend: `refraction`, `bendMode` (edge or bezel), `bendDepth`, `bendCurve`, `dispersion`, `magnify`, `zoom`;
-  - the frost: `frostMix`, `frostEdge`, `saturation`, `clearBlur`;
-  - the light: `rim`, `rimWidth`, `fresnel`, `inner`, `reflection`, `caustic`, `mirror`, `cursorLight`;
-  - the shadow: `shadow`, `shadowSoftness`, `shadowOffset`;
-  - the colours: `tintColor`, `borderColor`, `outlineColor`;
-  - **`cornerSmoothing`**: Apple's continuous "squircle" corners, 0 to 1;
-  - and a `dark` override for dark glass.
+### Looks
 
-  Changing a value redraws the glass without a rebuild, so it can follow a slider.
-- **`GlassTheme.quality`:**
-  - `full`;
-  - `low`: about a third of the shader's reads, for slow phones;
-  - `adaptive`: full until frames run late, then low until they have kept time a while. Listen to
-    `GlassAdaptiveQuality.low` to see which.
-- **`GlassTempo`:** how fast a control's labels change: `standard` (about 400 ms) or `quick` (250 ms).
+| Look | What it is |
+|---|---|
+| `GlassTheme.clear` | The default. |
+| `GlassTheme.frosted` | Frosted glass. |
+| `GlassTheme.tinted(color)` | Glass with a cast of `color`. |
+| `GlassTheme.ios` | A rounded bezel that bends the page in at the rim, colours split at the rim, a lit rim, and smoothed corners. |
 
-## Platforms and fallbacks
+### `GlassOptics`
 
-The shader runs where Flutter uses **Impeller**: iOS, Android and macOS.
+`GlassOptics` fine-tunes any glass, over the theme's own values:
 
-Where it cannot run (the web, or Skia), each glass falls back to a look built from blur and
-paint: the page blurred and made more vivid, the glass's tint, a sheen across its top, and a rim
-lit at the top left. The motion is the same as with the shader. `GlassProgram.supported` says
-which one you get.
+| What | Values |
+|---|---|
+| Bend | `refraction`, `bendMode`, `bendDepth`, `bendCurve`, `dispersion`, `magnify`, `zoom` |
+| Frost | `frostMix`, `frostEdge`, `saturation`, `clearBlur` |
+| Light | `rim`, `rimWidth`, `fresnel`, `inner`, `reflection`, `caustic`, `mirror`, `cursorLight` |
+| Shadow | `shadow`, `shadowSoftness`, `shadowOffset` |
+| Colours | `tintColor`, `borderColor`, `outlineColor`, and `dark` for dark glass |
+| Corners | `cornerSmoothing` (0–1): Apple's continuous corners in place of round ones |
+
+Changing a value redraws the glass without rebuilding it, so it can follow a slider.
+
+### Quality
+
+`GlassTheme.quality` sets how much work the shader does:
+
+| Value | What it does |
+|---|---|
+| `full` | The default. |
+| `low` | About a third of the shader's reads. |
+| `adaptive` | Full until frames run late, then low until they keep time again. `GlassAdaptiveQuality.low` says which one is in use. |
+
+## Platforms
+
+The shader needs Impeller. It has been run on macOS and Android. iOS also uses Impeller but has not
+been tried. `GlassProgram.supported` says whether the shader can run.
+
+Where it can't run (the web, or Skia), glass is drawn without it:
+- glass layers and cards: the page blurred and made more vivid, with the glass's tint, a sheen
+  across the top and a lit rim;
+- the switch, slider and checkbox: plain fallbacks of their own.
+
+Without the shader the glass does not swell or stretch, but the controls work the same.
 
 ## Accessibility
 
-- **Reduce transparency and high contrast** (from the system, `GlassTheme.reduceTransparency` or
-  `GlassScope.reduceTransparency`) draw every glass plainly, with flat fills and no motion of the
-  glass.
-- **Reduce motion** turns springs and morphs into fades or instant changes.
-- **Screen readers:** every control has semantics (labels, states, live regions for toasts and
-  refreshes). Menus and dialogs trap and restore focus, and Escape closes them.
-- **Keyboard:** tabs, menus, select, search and dialogs can be driven by keyboard.
+- **Reduce transparency:** with the system's high contrast, or `GlassTheme.reduceTransparency` /
+  `GlassScope.reduceTransparency`, glass is drawn with flat fills and does not move.
+- **Reduce motion:** the system's setting is honoured.
+- **Screen readers:** controls carry labels and states for them.
+- **Keyboard:**
+  - the controls, menus, select, popover, search and dialog are covered by keyboard tests;
+  - Escape closes the menus, select, popover, search, dialog and context menu.
 
 ## Performance
 
-- Each glass is a backdrop filter that runs the shader over its own bounds. Unchanged glass
-  reuses its last filter.
-- Working out each glass's place costs 4–16 µs per glass per frame.
-- On a 120 Hz Android phone (Android 17), the gallery was not GPU-bound. `GlassQuality.low` and
-  `adaptive` are there for phones where the GPU is the limit.
-- `GlassBackdropGroup` shares one backdrop read among many glasses (long lists).
-- Build with `--dart-define=GLASS_STATS=true` to print the glass's per-frame cost.
+- Each glass is a backdrop filter running the shader over its own bounds. Glass that hasn't
+  changed reuses its last filter.
+- On a 120 Hz Android phone the example's gallery was not limited by the GPU. `low` and `adaptive`
+  quality are for phones where it is.
+- Building with `--dart-define=GLASS_STATS=true` counts the glass's own CPU cost per frame in
+  `GlassStats`.
 
 ## Testing your app
 
@@ -274,44 +257,33 @@ void main() {
   testWidgets('saves', (tester) async {
     await tester.pumpWidget(glassTestApp(const SaveButton()));
     await tester.tap(find.text('Save'));
-    await settleGlass(tester);        // frames of 16 ms until nothing moves
+    await settleGlass(tester);
     expect(find.text('Saved'), findsOneWidget);
   });
 }
 ```
 
-`pumpGlass(tester, duration)` runs time in 16 ms frames, because the glass's clock takes at most
-1/30 s a frame.
+- `settleGlass` pumps 16 ms frames until nothing is scheduled.
+- `pumpGlass(tester, duration)` runs a length of time in 16 ms frames. The glass moves on at most
+  1/30 s a frame, so one long `pump` does not move it that far.
 
-## The example app
+## Example app
 
-[example/](example/) is a gallery of every widget, with three tabs:
-
-- **Components:** every widget in light and dark, under a glass bottom bar that folds as you
-  scroll.
-- **Demos:** one page per scene.
-  - From the original site: card, tabs, droplet, compare.
-  - Added in this port: bars, pull to refresh, sheet, context menu, vibrant text, app bar.
-  - Tools: the tuner, for every optic.
-- **Screen:** a video editor laid out in glass (three columns when wide, tabs when narrow).
+[example/](example/) has three tabs:
+- **Components:** the widgets, with a switch between light and dark.
+- **Demos:** a page for each widget and for the additions above, and a tuner for the glass's
+  optics.
+- **Screen:** a video editor laid out in glass.
 
 ```sh
 cd example
-flutter run -d macos          # or an Android or iOS device
-flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk
+flutter run
 ```
-
-The demos' content is drawn from Hindu philosophy: the Vedas, Upanishads and the Gita. The
-example also has a capture harness (`--dart-define=CAPTURE=…`, see the top of
-[example/lib/main.dart](example/lib/main.dart)) used to compare each widget with the original
-site frame by frame. The comparison tools are in [tool/compare/](tool/compare/).
-
-How the port was built, step by step, with what was measured: [PLAN.md](PLAN.md).
 
 ## Credits
 
 The shader, constants and behaviour are ported from
 [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass), © 2026 Bilal Abdullah Gürşen,
-under the MIT License. Its own credits carry over: the smooth union of shapes comes from
-[Liquid Glass Studio](https://github.com/iyinchao/liquid-glass-studio) (MIT). Full notices:
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT License. That project credits [Liquid Glass Studio](https://github.com/iyinchao/liquid-glass-studio)
+(MIT) for the smooth union of shapes. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
+[LICENSE](LICENSE).
