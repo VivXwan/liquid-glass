@@ -313,7 +313,19 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     it twice: the dropdown's too). Compared with the site (`popup.mjs menu`, 0 and 5, and the
     submenu open): within 1 level (p95) open, 3 for the options menu; the growth at 100–250 ms
     a little behind the site's, like the morph.*
-23. **Dialog** (`glass-dialog.tsx`). A frosted pane that rises over a dimmed page and keeps the focus.
+23. ✅ **Dialog** (`glass-dialog.tsx`). A frosted pane that rises over a dimmed page and keeps the focus.
+    *Done, to the live site (which has moved on from the repo's source): `showGlassDialog` pushes
+    a route that dims the page to 30% black and raises a `GlassDialog` pane (448 wide, radius 38,
+    the surface glass, a deeper shadow) from 92% on the original's `linear()` spring while it
+    fades in; closing, it sinks to 97% and fades in 150 ms. The dim is painted after the pane,
+    around it, so the glass bends the page undimmed (the site's backdrop is `data-glass-skip`).
+    Parts: `GlassDialogTitle` (17/22 semibold), `GlassDialogDescription` (15/20 at 70%, 6 px
+    under the title), `GlassDialogIcon`, `GlassDialogField` (a 48 px pill), `GlassDialogFooter`
+    (buttons sharing the width, stacked where narrow), `GlassDialogClose` quiet, solid (blue
+    #0088FF, as the site) or destructive, closing with its value. `alert`: no closing from
+    outside. Focus goes to the first control and stays in the pane. Compared with the site's
+    open pane: the same size, layout and tone. Not ported: the inline variant (a dialog inside
+    a frame), the alert demo's "Don't ask again" checkbox.*
 24. **Search** (`glass-search.tsx`). Its layers bud off the empty field as droplets and melt back as you
     type; the field grows down into results (sync or async).
 

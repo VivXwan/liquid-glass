@@ -341,6 +341,97 @@ class _MenuSceneState extends State<MenuScene> {
   }
 }
 
+/// The Dialog demos as the site has them (glass-dialog-basic/alert.tsx): "Spring launch" opens a
+/// pane to rename the board; DIALOG=alert: "Empty trash" asks first.
+class DialogScene extends StatefulWidget {
+  const DialogScene({super.key});
+
+  @override
+  State<DialogScene> createState() => _DialogSceneState();
+}
+
+class _DialogSceneState extends State<DialogScene> {
+  String _name = 'Spring launch';
+  bool _emptied = false;
+
+  Future<void> _rename(BuildContext context) async {
+    final field = TextEditingController(text: _name)..selection = TextSelection(baseOffset: 0, extentOffset: _name.length);
+    final saved = await showGlassDialog<bool>(
+      context: context,
+      builder: (context) => GlassDialog(
+        children: [
+          const GlassDialogTitle('Rename Board'),
+          const GlassDialogDescription('Everyone on the team will see the new name.'),
+          GlassDialogField(controller: field, autofocus: true, semanticLabel: 'Board name', onSubmitted: (_) => Navigator.of(context).pop(true)),
+          const GlassDialogFooter(
+            children: [
+              GlassDialogClose<bool>(value: false, child: Text('Cancel')),
+              GlassDialogClose<bool>(value: true, variant: GlassDialogCloseVariant.solid, child: Text('Save')),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (saved == true && field.text.trim().isNotEmpty) setState(() => _name = field.text.trim());
+    field.dispose();
+  }
+
+  Future<void> _empty(BuildContext context) async {
+    final sure = await showGlassDialog<bool>(
+      context: context,
+      alert: true,
+      builder: (context) => const GlassDialog(
+        width: 320,
+        children: [
+          GlassDialogIcon(Icon(Icons.delete_outline)),
+          GlassDialogTitle('Empty the trash?'),
+          GlassDialogDescription('Three boards will be deleted for good. This cannot be undone.'),
+          GlassDialogFooter(
+            children: [
+              GlassDialogClose<bool>(value: false, child: Text('Cancel')),
+              GlassDialogClose<bool>(value: true, variant: GlassDialogCloseVariant.solid, child: Text('Empty Trash')),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (sure == true) setState(() => _emptied = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const alert = String.fromEnvironment('DIALOG') == 'alert';
+    return _Stage(
+      child: SizedBox(
+        width: 550,
+        height: 450,
+        child: Center(
+          child: DemoGrid(
+            centre: const Offset(88, 24),
+            child: Builder(
+              builder: (context) => alert
+                  ? GlassButton(
+                      size: GlassButtonSize.lg,
+                      iconPosition: GlassIconPosition.start,
+                      icon: Icon(_emptied ? Icons.restore : Icons.delete_outline),
+                      onPressed: _emptied ? () => setState(() => _emptied = false) : () => _empty(context),
+                      child: Text(_emptied ? 'Put them back' : 'Empty trash'),
+                    )
+                  : GlassButton(
+                      size: GlassButtonSize.lg,
+                      iconPosition: GlassIconPosition.start,
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => _rename(context),
+                      child: Text(_name),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The page the popup demos sit on, the scene at the top-left, in Geist.
 class _Stage extends StatelessWidget {
   const _Stage({required this.child});
