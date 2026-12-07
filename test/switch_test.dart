@@ -102,4 +102,21 @@ void main() {
     );
     semantics.dispose();
   });
+
+  testWidgets('a label longer than its row wraps instead of overflowing', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 160,
+            child: GlassSwitch(label: 'Start the recitation again at the end', description: 'Each time the chapter ends', value: false, onChanged: (_) {}),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(GlassSwitch)).width, lessThanOrEqualTo(160));
+    expect(tester.getSize(find.text('Start the recitation again at the end')).height, greaterThan(30));
+  });
 }

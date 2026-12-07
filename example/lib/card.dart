@@ -2,15 +2,18 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'page.dart';
+
 /// The original's Card demo (src/docs/demos/glass-card-basic.tsx) as the site lays it out at a
 /// 1100 × 900 viewport, under reduced motion (its rows of colour stand still): the stage,
 /// 736 × 288, at the top-left, as tool/compare/card.mjs crops it. The radial bend is 6.5% of the
 /// viewport, so the scene tells the glass the site's. With motion allowed the rows slide by, a
 /// half (six pills) every 40 and 48 s, the second the other way, as on the site.
 class CardScene extends StatefulWidget {
-  const CardScene({super.key, this.dark = false});
+  const CardScene({super.key, this.dark});
 
-  final bool dark;
+  /// Left out: the app's light or dark mode.
+  final bool? dark;
 
   @override
   State<CardScene> createState() => _CardSceneState();
@@ -41,7 +44,7 @@ class _CardSceneState extends State<CardScene> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    final page = widget.dark ? const Color(0xFF121315) : const Color(0xFFECECEE);
+    final page = (widget.dark ?? sceneDark(context)) ? const Color(0xFF121315) : const Color(0xFFECECEE);
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(size: const Size(1100, 900)),
       child: GlassScope(

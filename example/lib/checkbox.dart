@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'page.dart';
+
 /// The original's Checkbox demo (src/docs/demos/checkbox.tsx): Remember this device, checked,
 /// and an unchecked circle under it, at (48, 48) as tool/compare/checkbox.mjs crops the site.
 class CheckboxScene extends StatefulWidget {
@@ -13,10 +15,10 @@ class CheckboxScene extends StatefulWidget {
 class _CheckboxSceneState extends State<CheckboxScene> {
   bool _remember = true;
   bool _circle = false;
-  static const page = Color(0xFFECECEE);
 
   @override
   Widget build(BuildContext context) {
+    final page = scenePage(context);
     return GlassScope(
       surface: page,
       reduceTransparency: const bool.fromEnvironment('PLAIN') ? true : null,

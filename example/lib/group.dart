@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'page.dart';
+
 /// The original's Button Group demo (src/docs/demos/glass-button-group-basic.tsx): a message's
 /// actions over a fine grid, the stage (576 × 288) at the top-left as tool/compare crops the
 /// site. Back is a dark group whose word comes in under the pointer; Archive and Report keep
@@ -11,7 +13,6 @@ import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 class GroupScene extends StatelessWidget {
   const GroupScene({super.key});
 
-  static const page = Color(0xFFECECEE);
   static const _cols = 13, _rows = 7;
 
   /// 1 around the middle of the grid, falling to 0 at its edge.
@@ -22,7 +23,8 @@ class GroupScene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const line = Color(0x1A000000);
+    final page = scenePage(context);
+    final line = sceneDark(context) ? const Color(0x1AFFFFFF) : const Color(0x1A000000);
     return GlassScope(
       surface: page,
       reduceTransparency: const bool.fromEnvironment('PLAIN') ? true : null,
@@ -47,7 +49,7 @@ class GroupScene extends StatelessWidget {
                             for (var c = 0; c < _cols; c++)
                               Opacity(
                                 opacity: _fade(c, r),
-                                child: const SizedBox(
+                                child: SizedBox(
                                   width: 40,
                                   height: 40,
                                   child: DecoratedBox(

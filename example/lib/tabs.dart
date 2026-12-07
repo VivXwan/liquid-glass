@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'page.dart';
+
 /// The original's Tabs demo (src/docs/demos/glass-tabs-basic.tsx): a large segmented control
 /// of four ranges, at (40, 40) as tool/compare/tabs.mjs crops the site, its labels in Geist as
 /// the site sets them. Below it, the icons demo and the custom one (rounded corners on a dark
 /// track).
 class TabsScene extends StatefulWidget {
-  const TabsScene({super.key, this.dark = false});
+  const TabsScene({super.key, this.dark});
 
-  final bool dark;
+  /// Left out: the app's light or dark mode.
+  final bool? dark;
 
   @override
   State<TabsScene> createState() => _TabsSceneState();
@@ -23,7 +26,7 @@ class _TabsSceneState extends State<TabsScene> {
 
   @override
   Widget build(BuildContext context) {
-    final page = widget.dark ? const Color(0xFF121315) : const Color(0xFFECECEE);
+    final page = (widget.dark ?? sceneDark(context)) ? const Color(0xFF121315) : const Color(0xFFECECEE);
     return GlassScope(
       surface: page,
       // PLAIN=true: the original's look where it cannot draw glass (tabs.mjs NOGL=1).

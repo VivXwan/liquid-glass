@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'page.dart';
+
 /// The original's Badge demo (src/docs/demos/glass-badge-basic.tsx): a plain card with an orange
 /// badge on its corner, at (30, 30) as in tool/compare's crop of the site. Below it, the tint
 /// demo's badge (glass-badge-tint.tsx): clearer glass over bands of colour, mirroring them.
 class BadgeScene extends StatelessWidget {
   const BadgeScene({super.key});
 
-  static const surface = Color(0xFFECECEE);
 
   @override
   Widget build(BuildContext context) {
+    final surface = scenePage(context), dark = sceneDark(context);
     return GlassScope(
       surface: surface,
       child: Material(
@@ -32,16 +34,16 @@ class BadgeScene extends StatelessWidget {
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: const Color(0x260A0A0A)),
+                        border: Border.all(color: dark ? const Color(0x26FFFFFF) : const Color(0x260A0A0A)),
                       ),
-                      child: const Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Aralık', style: TextStyle(fontSize: 24, height: 1.33, fontWeight: FontWeight.w600, color: Color(0xFF0A0A0A))),
-                          SizedBox(height: 8),
+                          Text('Aralık', style: TextStyle(fontSize: 24, height: 1.33, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF0A0A0A))),
+                          const SizedBox(height: 8),
                           Text(
                             'Sliders, switches and checkboxes, now in liquid glass.',
-                            style: TextStyle(fontSize: 14, height: 1.625, color: Color(0xFF525252)),
+                            style: TextStyle(fontSize: 14, height: 1.625, color: dark ? const Color(0xFFA3A3A3) : const Color(0xFF525252)),
                           ),
                         ],
                       ),

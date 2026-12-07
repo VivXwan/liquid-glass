@@ -592,6 +592,20 @@ Found going back over parts D to F against the original; each done as a step of 
     6.4 → 10 ms over a dozen runs). Left to the user: an older iPhone (none attached).*
 35. **The example app.** One screen per component that rebuilds its docs demo, plus a full screen built
     from them (after the site's "Building a screen"). This is the app you test.
+    ✅ *Done: three tabs. Components, the gallery; Demos, each component's docs demo on a screen of
+    its own (the capture scenes, as before); Screen, a video editor after "Building a screen"
+    (`screen.dart`, SCENE=screen, SCREEN_W=px to capture it wider): the bar with the name, a
+    transport group, an edit group (undo, redo disabled, a separator, split) and one tinted Export;
+    under it media (a search and the clips), the preview (colour, a sun and the verse, a badge and
+    a card of glass over them) over the timeline (clips, the narration, the verse captions, the
+    playhead and a zoom slider) and an inspector (a menu, tabs, a select, sliders, a switch, a
+    checkbox). Wide, three columns; under 1000 px, the preview and the panels behind tabs. Export
+    asks in a dialog, then a toast runs while it renders. The clips are of the Gita.
+    Light and dark: the mode is the app's (`MaterialApp` theme and darkTheme), the system's until
+    the gallery's switch picks one, so every demo and the screen follow it (before, only the
+    gallery did: what it pushed was always light). Captures stay light unless DARK=true and are
+    the same to the pixel as before. Found on the way: a switch's label did not wrap in a narrow
+    row (it overflowed); it does now, as the checkbox's did.*
 36. **Release.** Golden tests from the compare scenes, API docs, README, CHANGELOG, then pub.dev
     (the name `liquid_glass_ui` to be checked).
 

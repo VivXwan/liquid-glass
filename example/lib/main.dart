@@ -27,6 +27,7 @@ import 'gallery.dart';
 import 'group.dart';
 import 'popups.dart';
 import 'scroll.dart';
+import 'screen.dart';
 import 'slide.dart';
 import 'slider.dart';
 import 'switch.dart';
@@ -36,7 +37,7 @@ import 'tabs.dart';
 ///   flutter build macos --debug --dart-define=CAPTURE=shot.png [options], then run the app.
 /// It draws a scene, writes a PNG into the app's temp folder (the app is sandboxed; it prints
 /// the path) and quits. Options, each a --dart-define:
-///   SCENE=gallery|demo|compare|scroll|droplet|choice|badge|card|tabs|group|action|slide|slider|switch|checkbox  which scene (default: the gallery of every part;
+///   SCENE=gallery|demo|compare|scroll|droplet|choice|badge|card|tabs|group|action|slide|slider|switch|checkbox|screen|…  which scene (default: the gallery of every part;
 ///                               DARK=true: the card and tabs scenes on a dark page)
 ///   CAPTURE_AT=ms               droplet scene: capture this long after its droplets split (default 1500)
 ///   PRESS=label                 hold a press on the button whose Text is `label`
@@ -80,6 +81,7 @@ const _press2 = String.fromEnvironment('PRESS2');
 const _letGo2 = int.fromEnvironment('LET_GO2', defaultValue: -1);
 const _shots = String.fromEnvironment('SHOTS');
 const _quality = String.fromEnvironment('QUALITY');
+const _screenW = int.fromEnvironment('SCREEN_W');
 // After the presses: type this into the focused text field, then wait TYPE_AT ms.
 const _type = String.fromEnvironment('TYPE');
 const _typeAt = int.fromEnvironment('TYPE_AT', defaultValue: 1500);
@@ -87,6 +89,12 @@ const _typeAt = int.fromEnvironment('TYPE_AT', defaultValue: 1500);
 void main() => runApp(const DemoApp());
 
 final _scrollController = ScrollController();
+
+/// The app's light or dark mode: the system's, until the gallery's switch picks one (DARK=true
+/// for a capture; other captures are light, whatever the system says).
+final appMode = ValueNotifier<ThemeMode>(
+  const bool.fromEnvironment('DARK') ? ThemeMode.dark : (_capture.isEmpty ? ThemeMode.system : ThemeMode.light),
+);
 
 class DemoApp extends StatelessWidget {
   const DemoApp({super.key});
@@ -97,7 +105,7 @@ class DemoApp extends StatelessWidget {
       'compare' => const CompareScene(),
       'scroll' => ScrollScene(controller: _scrollController),
       'droplet' => const DropletScene(),
-      'choice' => const ChoiceScene(),
+      'choice' => const ChoiceScene(dark: true),
       'badge' => const BadgeScene(),
       'card' => const CardScene(dark: bool.fromEnvironment('DARK')),
       'tabs' => const TabsScene(dark: bool.fromEnvironment('DARK')),
@@ -120,19 +128,32 @@ class DemoApp extends StatelessWidget {
       'bars' => const BarsScene(),
       'hero' => const HeroScene(),
       'tuner' => const TunerScene(),
+      // SCREEN_W=px (captures): laid out this wide (at 10:16) and scaled to the window.
+      'screen' when _screenW > 0 => FittedBox(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: _screenW.toDouble(), height: _screenW * 0.625, child: const ScreenScene()),
+        ),
+      'screen' => const ScreenScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        scaffoldBackgroundColor: const Color(0xFFFAFAFA),
-        useMaterial3: true,
-        extensions: [if (_quality == 'low') const GlassTheme(quality: GlassQuality.low)],
+    ThemeData theme(Brightness b) => ThemeData(
+          brightness: b,
+          scaffoldBackgroundColor: b == Brightness.dark ? const Color(0xFF121315) : const Color(0xFFFAFAFA),
+          useMaterial3: true,
+          extensions: [if (_quality == 'low') const GlassTheme(quality: GlassQuality.low)],
+        );
+    return ValueListenableBuilder(
+      valueListenable: appMode,
+      builder: (context, mode, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme(Brightness.light),
+        darkTheme: theme(Brightness.dark),
+        themeMode: mode,
+        home: scene,
+        // Around the navigator, so what opens in its overlay (a popup) is captured too.
+        builder: _capture.isEmpty ? null : (context, child) => _Capture(child: child!),
       ),
-      home: scene,
-      // Around the navigator, so what opens in its overlay (a popup) is captured too.
-      builder: _capture.isEmpty ? null : (context, child) => _Capture(child: child!),
     );
   }
 }

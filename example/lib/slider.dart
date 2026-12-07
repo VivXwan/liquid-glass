@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'page.dart';
+
 /// The original's Slider demo (src/docs/demos/range-slider.tsx): Brightness, between a moon and a
 /// sun, 384 px wide, at (48, 48) as tool/compare/slider.mjs crops the site.
 class SliderScene extends StatefulWidget {
@@ -13,10 +15,10 @@ class SliderScene extends StatefulWidget {
 
 class _SliderSceneState extends State<SliderScene> {
   double _brightness = 40;
-  static const page = Color(0xFFECECEE);
 
   @override
   Widget build(BuildContext context) {
+    final page = scenePage(context);
     return GlassScope(
       surface: page,
       reduceTransparency: const bool.fromEnvironment('PLAIN') ? true : null,

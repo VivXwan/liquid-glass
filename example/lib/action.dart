@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'page.dart';
+
 /// The original's Action Button demo (src/docs/demos/glass-action-button-basic.tsx): Deploy to
 /// production, tinted blue, and Start over under it. 480 × 200 at the top-left, the button 50 px
 /// from the top, as tool/compare/action.mjs crops the site. Its sweep is in sweep.dart.
@@ -14,10 +16,10 @@ class ActionScene extends StatefulWidget {
 class _ActionSceneState extends State<ActionScene> {
   int _run = 0;
 
-  static const page = Color(0xFFECECEE);
 
   @override
   Widget build(BuildContext context) {
+    final page = scenePage(context);
     return GlassScope(
       surface: page,
       reduceTransparency: const bool.fromEnvironment('PLAIN') ? true : null,

@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'page.dart';
+
 /// The original's Button docs demo (src/docs/demos/glass-button-props.tsx), laid out so a
 /// capture lines up with the site's region from (440, 1930), 520 × 480.
 class CompareScene extends StatelessWidget {
   const CompareScene({super.key});
 
-  static const surface = Color(0xFFECECEE);
-  static const ink = Color(0xFF171717);
 
   @override
   Widget build(BuildContext context) {
+    final surface = scenePage(context), ink = sceneInk(context);
     const lg = GlassButtonSize.lg;
     Widget tinted(
       String text,
@@ -55,7 +56,7 @@ class CompareScene extends StatelessWidget {
                     tinted(
                       'Share',
                       Colors.white,
-                      fg: ink,
+                      fg: const Color(0xFF171717),
                       border: Colors.black.withValues(alpha: 0.15),
                     ),
                   ]),
@@ -125,7 +126,8 @@ class CompareScene extends StatelessWidget {
                     ),
                   ]),
                   _row([
-                    tinted('Hold and drag', ink),
+                    // Ink-coloured, its label the other way round.
+                    tinted('Hold and drag', ink, fg: sceneDark(context) ? const Color(0xFF171717) : Colors.white),
                     GlassButton(
                       size: lg,
                       foregroundColor: ink,

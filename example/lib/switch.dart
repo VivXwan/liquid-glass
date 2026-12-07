@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'page.dart';
+
 /// The original's Switch demo (src/docs/demos/switch.tsx): Notifications, on, at (48, 48) as
 /// tool/compare/switch.mjs crops the site.
 class SwitchScene extends StatefulWidget {
@@ -12,10 +14,10 @@ class SwitchScene extends StatefulWidget {
 
 class _SwitchSceneState extends State<SwitchScene> {
   bool _on = true;
-  static const page = Color(0xFFECECEE);
 
   @override
   Widget build(BuildContext context) {
+    final page = scenePage(context);
     return GlassScope(
       surface: page,
       reduceTransparency: const bool.fromEnvironment('PLAIN') ? true : null,

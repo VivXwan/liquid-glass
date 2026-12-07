@@ -15,9 +15,10 @@ import 'compare.dart';
 import 'droplet.dart';
 import 'group.dart';
 import 'hero.dart';
-import 'main.dart' show DemoPage;
+import 'main.dart' show DemoPage, appMode;
 import 'popups.dart';
 import 'ripple.dart';
+import 'screen.dart';
 import 'sweep.dart';
 import 'toast.dart';
 import 'tuner.dart';
@@ -39,7 +40,6 @@ class GalleryPage extends StatefulWidget {
 }
 
 class _GalleryPageState extends State<GalleryPage> {
-  bool _dark = const bool.fromEnvironment('DARK');
   int _tab = 0;
   String _look = const String.fromEnvironment('LOOK', defaultValue: 'Clear');
   bool _haptics = true;
@@ -55,16 +55,21 @@ class _GalleryPageState extends State<GalleryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final page = _dark ? const Color(0xFF121315) : const Color(0xFFECECEE);
-    final ink = _dark ? Colors.white : const Color(0xFF171717);
+    // The app's mode (the system's, or the switch below).
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final page = dark ? const Color(0xFF121315) : const Color(0xFFECECEE);
+    final ink = dark ? Colors.white : const Color(0xFF171717);
     return Theme(
-      data: ThemeData(brightness: _dark ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Geist', extensions: [_glass(page).copyWith(quality: GlassTheme.of(context).quality)]),
+      data: ThemeData(brightness: dark ? Brightness.dark : Brightness.light, useMaterial3: true, fontFamily: 'Geist', extensions: [_glass(page).copyWith(quality: GlassTheme.of(context).quality)]),
       child: Scaffold(
         backgroundColor: page,
-        appBar: AppBar(
+        // The screen has its own bar.
+        appBar: _tab == 2
+            ? null
+            : AppBar(
           backgroundColor: page,
           surfaceTintColor: Colors.transparent,
-          title: Text(_tab == 0 ? 'Liquid Glass' : 'Comparison scenes', style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
+          title: Text(_tab == 0 ? 'Liquid Glass' : 'Docs demos', style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
           actions: [
             if (_tab == 0)
               PopupMenuButton<String>(
@@ -80,19 +85,24 @@ class _GalleryPageState extends State<GalleryPage> {
               ),
             if (_tab == 0)
               IconButton(
-                tooltip: _dark ? 'Light' : 'Dark',
-                icon: Icon(_dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, color: ink),
-                onPressed: () => setState(() => _dark = !_dark),
+                tooltip: dark ? 'Light' : 'Dark',
+                icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, color: ink),
+                onPressed: () => appMode.value = dark ? ThemeMode.light : ThemeMode.dark,
               ),
           ],
         ),
-        body: _tab == 0 ? _subpass(_Components(page: page, ink: ink, controller: widget.controller)) : const _Scenes(),
+        body: switch (_tab) {
+          0 => _subpass(_Components(page: page, ink: ink, controller: widget.controller)),
+          1 => const _Scenes(),
+          _ => const SafeArea(bottom: false, child: ScreenScene()),
+        },
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),
           destinations: const [
             NavigationDestination(icon: Icon(Icons.widgets_outlined), label: 'Components'),
-            NavigationDestination(icon: Icon(Icons.compare_outlined), label: 'Scenes'),
+            NavigationDestination(icon: Icon(Icons.collections_bookmark_outlined), label: 'Demos'),
+            NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'Screen'),
           ],
         ),
       ),
@@ -751,9 +761,7 @@ class _Scenes extends StatelessWidget {
     ('Choice', 'choice', () => const ChoiceScene()),
     ('Badge', 'badge', () => const BadgeScene()),
     ('Card', 'card', () => const CardScene()),
-    ('Card, dark', 'card', () => const CardScene(dark: true)),
     ('Tabs', 'tabs', () => const TabsScene()),
-    ('Tabs, dark', 'tabs', () => const TabsScene(dark: true)),
     ('Button Group', 'group', () => const GroupScene()),
     ('Action Button', 'action', () => const ActionScene()),
     ('Slide to Confirm', 'slide', () => const SlideScene()),

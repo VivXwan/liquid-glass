@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'page.dart';
+
 /// Droplets (BUD, glass-layer.tsx `droplet`): an Action Button's arrow droplet, tinted and clear,
 /// and a row of three droplets budding off a clear field (Search). Everything starts merged and
 /// splits apart when [go] fires (the capture harness fires it, then waits CAPTURE_AT ms).
 class DropletScene extends StatelessWidget {
   const DropletScene({super.key});
 
-  static const surface = Color(0xFFECECEE);
 
   /// Flips every droplet apart.
   static final go = ValueNotifier(false);
 
   @override
   Widget build(BuildContext context) {
+    final surface = scenePage(context);
     return GlassScope(
       surface: surface,
       child: Material(

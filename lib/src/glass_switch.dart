@@ -330,7 +330,8 @@ class _GlassSwitchState extends State<GlassSwitch> with SingleTickerProviderStat
         mainAxisSize: MainAxisSize.min,
         textDirection: widget.labelSide,
         spacing: 12,
-        children: [control, ExcludeSemantics(child: text)],
+        // The words wrap where the row is narrower than they are.
+        children: [control, Flexible(child: ExcludeSemantics(child: text))],
       );
     }
     return Opacity(
