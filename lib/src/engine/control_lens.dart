@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'glass_lens.dart' show Rgb;
-import 'render_glass.dart' show GlassStats;
+import 'render_glass.dart' show GlassStats, glassPassOrigin, glassScreenOf;
 import 'spring.dart';
 
 /// Loads control_lens.frag, the controls' own glass (Slider, Switch, Checkbox), once for the app.
@@ -211,9 +211,9 @@ class ControlLens {
   /// Device px per design unit of the hero slider on a typical laptop.
   static const _shaderDprRef = 2.27;
 
-  /// Writes the uniforms: the canvas's top-left at [origin] (physical px), [dpr] physical px
-  /// per logical px.
-  void write(ui.FragmentShader s, {required Offset origin, required double dpr}) {
+  /// Writes the uniforms: the canvas's top-left at [origin] on screen (physical px), the top-left of
+  /// the glass's own pass at [pass] ([glassPassOrigin]), [dpr] physical px per logical px.
+  void write(ui.FragmentShader s, {required Offset origin, Offset pass = Offset.zero, required double dpr}) {
     final u = unit * dpr;
     var i = 2; // uSize is set by the engine; the texture is a sampler.
     void put(double a, double b, double c, double d) {
@@ -241,6 +241,7 @@ class ControlLens {
     } else {
       put(l.x, l.y, l.r, l.amount);
     }
+    put(pass.dx, pass.dy, 0, 0);
   }
 }
 
@@ -317,12 +318,13 @@ class RenderControlCanvas extends RenderBox {
   ui.ImageFilter? _filter;
   ControlLens? _filterLens;
   double? _filterDpr;
-  final Float64List _placed = Float64List(4);
+  final Float64List _placed = Float64List(6);
 
   /// The filter for this frame, worked out as the scene is built (see RenderGlassCanvas).
   ui.ImageFilter _filterNow() {
     final sw = GlassStats.enabled ? (Stopwatch()..start()) : null;
     final m = getTransformTo(null).storage;
+    final pass = glassPassOrigin(_layer.layer!, glassScreenOf(this, _dpr, const Size(1e6, 1e6)));
     final key = _placed;
     final same = !GlassStats.noCache &&
         _filter != null &&
@@ -331,16 +333,20 @@ class RenderControlCanvas extends RenderBox {
         key[0] == m[0] &&
         key[1] == m[1] &&
         key[2] == m[12] &&
-        key[3] == m[13];
+        key[3] == m[13] &&
+        key[4] == pass.dx &&
+        key[5] == pass.dy;
     if (!same) {
       key[0] = m[0];
       key[1] = m[1];
       key[2] = m[12];
       key[3] = m[13];
+      key[4] = pass.dx;
+      key[5] = pass.dy;
       _filterLens = _lens;
       _filterDpr = _dpr;
       final scale = math.sqrt(m[0] * m[0] + m[1] * m[1]);
-      _lens.write(_shader, origin: Offset(m[12], m[13]) * _dpr, dpr: _dpr * (scale > 0 ? scale : 1));
+      _lens.write(_shader, origin: Offset(m[12], m[13]) * _dpr, pass: pass, dpr: _dpr * (scale > 0 ? scale : 1));
       _filter = ui.ImageFilter.shader(_shader);
     }
     if (sw != null) GlassStats.record(sw.elapsedMicroseconds, reused: same);

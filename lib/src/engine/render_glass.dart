@@ -131,6 +131,7 @@ class RenderGlassCanvas extends RenderBox {
     // The canvas's top-left on screen and its scale there are all of the transform the glass
     // reads (a rotation is drawn as if there were none): m[0], m[1] and the translation.
     final key = _placed;
+    final pass = glassPassOrigin(_layer.layer!, glassScreenOf(this, _dpr, const ui.Size(1e6, 1e6)));
     final group = _group;
     final around = group?.of(this);
     group?.added(this);
@@ -145,18 +146,22 @@ class RenderGlassCanvas extends RenderBox {
         key[0] == m[0] &&
         key[1] == m[1] &&
         key[2] == m[12] &&
-        key[3] == m[13];
+        key[3] == m[13] &&
+        key[4] == pass.dx &&
+        key[5] == pass.dy;
     if (!same) {
       key[0] = m[0];
       key[1] = m[1];
       key[2] = m[12];
       key[3] = m[13];
+      key[4] = pass.dx;
+      key[5] = pass.dy;
       _filterLens = _lens;
       _filterDpr = _dpr;
       _filterNear = near;
       _filterLate = late;
       final scale = math.sqrt(m[0] * m[0] + m[1] * m[1]);
-      _lens.write(_shader, origin: Offset(m[12], m[13]) * _dpr, dpr: _dpr * (scale > 0 ? scale : 1), near: near, late: late);
+      _lens.write(_shader, origin: Offset(m[12], m[13]) * _dpr, pass: pass, dpr: _dpr * (scale > 0 ? scale : 1), near: near, late: late);
       _filter = ui.ImageFilter.shader(_shader);
     }
     if (sw != null) GlassStats.record(sw.elapsedMicroseconds, reused: same);
@@ -177,7 +182,7 @@ class RenderGlassCanvas extends RenderBox {
   List<double> _filterNear = const [];
   List<double> _filterLate = const [];
   double? _filterDpr;
-  final Float64List _placed = Float64List(4);
+  final Float64List _placed = Float64List(6);
 
   @override
   void dispose() {
@@ -186,6 +191,45 @@ class RenderGlassCanvas extends RenderBox {
     _shader.dispose();
     super.dispose();
   }
+}
+
+/// Where Impeller puts the top-left of a backdrop filter's own pass, on screen (physical px), for
+/// a filter whose layer is [layer]: its clip, cut by every clip above it and by the screen
+/// ([screen], physical px), with the corner rounded down as Impeller rounds a layer's texture out.
+///
+/// The glass's shader tells from this where it is on screen. FlutterFragCoord alone cannot: it
+/// counts from the corner of the pass the glass is drawn over, which is the screen's only when no
+/// layer of its own (an Opacity, a ShaderMask, Android's stretching overscroll) encloses the glass.
+ui.Offset glassPassOrigin(Layer layer, ui.Size screen) {
+  final chain = <Layer>[];
+  for (Layer? l = layer; l != null; l = l.parent) {
+    chain.add(l);
+  }
+  var clip = ui.Offset.zero & screen;
+  final t = Matrix4.identity();
+  for (var i = chain.length - 1; i > 0; i--) {
+    final l = chain[i];
+    final Rect? bounds = switch (l) {
+      ClipRectLayer(:final clipRect?, :final clipBehavior) when clipBehavior != Clip.none => clipRect,
+      ClipRRectLayer(:final clipRRect?, :final clipBehavior) when clipBehavior != Clip.none => clipRRect.outerRect,
+      ClipRSuperellipseLayer(:final clipRSuperellipse?, :final clipBehavior) when clipBehavior != Clip.none => clipRSuperellipse.outerRect,
+      ClipPathLayer(:final clipPath?, :final clipBehavior) when clipBehavior != Clip.none => clipPath.getBounds(),
+      _ => null,
+    };
+    if (bounds != null) clip = clip.intersect(MatrixUtils.transformRect(t, bounds));
+    if (l is ContainerLayer) l.applyTransform(chain[i - 1], t);
+  }
+  if (clip.isEmpty) return ui.Offset.zero;
+  return ui.Offset(clip.left.floorToDouble(), clip.top.floorToDouble());
+}
+
+/// The screen a render object is drawn on, in physical px (its view's size), or [fallback].
+ui.Size glassScreenOf(RenderObject o, double dpr, ui.Size fallback) {
+  RenderObject root = o;
+  while (root.parent != null) {
+    root = root.parent!;
+  }
+  return root is RenderView ? root.size * dpr : fallback;
 }
 
 /// A backdrop filter layer that asks its glass for the filter every time the scene is built.

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
@@ -20,7 +21,10 @@ import 'tabs.dart';
 /// Every part ported so far on one page that fits a phone or a window, light or dark, and the
 /// comparison scenes (built at the site's desktop sizes) behind the second tab.
 class GalleryPage extends StatefulWidget {
-  const GalleryPage({super.key});
+  const GalleryPage({super.key, this.controller});
+
+  /// The components list's scroll (the capture harness scrolls it).
+  final ScrollController? controller;
 
   @override
   State<GalleryPage> createState() => _GalleryPageState();
@@ -51,7 +55,7 @@ class _GalleryPageState extends State<GalleryPage> {
               ),
           ],
         ),
-        body: _tab == 0 ? _Components(page: page, ink: ink) : const _Scenes(),
+        body: _tab == 0 ? _subpass(_Components(page: page, ink: ink, controller: widget.controller)) : const _Scenes(),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),
@@ -65,9 +69,43 @@ class _GalleryPageState extends State<GalleryPage> {
   }
 }
 
+/// SUBPASS=opacity|filter|stretch (captures): the list drawn into a layer of its own, as Android's
+/// stretching overscroll does, so the glass's place in that layer can be checked on a desktop.
+Widget _subpass(Widget child) => switch (const String.fromEnvironment('SUBPASS')) {
+      'opacity' => Opacity(opacity: 0.9, child: child),
+      'filter' => ImageFiltered(imageFilter: ui.ImageFilter.matrix(Matrix4.identity().storage), child: child),
+      'stretch' => _Stretched(child: child),
+      _ => child,
+    };
+
+/// The stretch, drawn again once its shader has loaded (it loads after the first frame).
+class _Stretched extends StatefulWidget {
+  const _Stretched({required this.child});
+  final Widget child;
+
+  @override
+  State<_Stretched> createState() => _StretchedState();
+}
+
+class _StretchedState extends State<_Stretched> {
+  double _strength = 0.19;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(milliseconds: 500), () {
+      if (mounted) setState(() => _strength = 0.2);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => StretchEffect(stretchStrength: _strength, axis: Axis.vertical, child: widget.child);
+}
+
 class _Components extends StatefulWidget {
-  const _Components({required this.page, required this.ink});
+  const _Components({required this.page, required this.ink, this.controller});
   final Color page, ink;
+  final ScrollController? controller;
 
   @override
   State<_Components> createState() => _ComponentsState();
@@ -97,6 +135,7 @@ class _ComponentsState extends State<_Components> {
       child: DefaultTextStyle.merge(
         style: TextStyle(fontFamily: 'Geist', color: ink),
         child: ListView(
+          controller: widget.controller,
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
           children: [
             _section('Button', 'Clear, tinted, sizes; press and drag it: it follows, stretches and lights.', [

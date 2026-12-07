@@ -238,7 +238,8 @@ class GlassLens {
     return (deep: deep, reach: mirror > 0 && mirrorHeight != null ? reached : 0, soft: math.max(0.0, Mirror.soft) * reached);
   }
 
-  /// Fills [shader] for one frame. [origin]: the canvas's top-left in the backdrop (physical px);
+  /// Fills [shader] for one frame. [origin]: the canvas's top-left on screen (physical px); [pass]:
+  /// the top-left of the glass's own pass on screen ([glassPassOrigin]);
   /// [dpr]: physical px per canvas px. [near]: the glass this one melts into
   /// ([GlassNeighbours.nearValues] each, [nearStride] numbers apiece, 4 at most); [late]: glass painted after this
   /// one that its rim mirrors ([lateStride] numbers apiece, 4 at most). Both are in this glass's design
@@ -246,6 +247,7 @@ class GlassLens {
   void write(
     ui.FragmentShader shader, {
     required ui.Offset origin,
+    ui.Offset pass = ui.Offset.zero,
     required double dpr,
     List<double> near = const [],
     List<double> late = const [],
@@ -259,6 +261,7 @@ class GlassLens {
     final reached = mirrorReach;
 
     set(UniformLayout.uOrigin, [origin.dx, origin.dy]);
+    set(UniformLayout.uPass, [pass.dx, pass.dy]);
     set(UniformLayout.uCanvas, [width * dpr, height * dpr]);
     set(UniformLayout.uCenter, [cx / unit, cy / unit]);
     set(UniformLayout.uHalf, [math.max(hx / unit, 0.5), math.max(hy / unit, 0.5)]);

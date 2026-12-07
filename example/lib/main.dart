@@ -91,7 +91,7 @@ class DemoApp extends StatelessWidget {
       'switch' => const SwitchScene(),
       'checkbox' => const CheckboxScene(),
       'demo' => const GlassScope(child: DemoPage()),
-      _ => const GalleryPage(),
+      _ => GalleryPage(controller: _scrollController),
     };
     return MaterialApp(
       debugShowCheckedModeBanner: false,

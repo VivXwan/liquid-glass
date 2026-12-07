@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # (name, size) in the original's order. uSize and the sampler are declared separately.
 UNIFORMS = [
-    ("uOrigin", 2), ("uCanvas", 2),
+    ("uOrigin", 2), ("uCanvas", 2), ("uPass", 2),
     ("uCenter", 2), ("uHalf", 2), ("uLightDir", 2),
     ("uUnit", 1), ("uDevicePx", 1), ("uCssPx", 1), ("uBevel", 1), ("uBodyX", 1), ("uBand", 1),
     ("uCorners", 4), ("uFieldCorners", 4),

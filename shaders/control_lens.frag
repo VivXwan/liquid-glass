@@ -34,6 +34,7 @@ uniform vec4 uI; // frost edge colour
 uniform vec4 uJ; // surface colour
 uniform vec4 uK; // light direction, canvas size (physical px)
 uniform vec4 uLight; // pointer light: centre from the lens centre, radius (design units), amount
+uniform vec4 uL; // the corner of the glass's own pass on screen (physical px; see liquid_glass.frag)
 
 #define uOrigin uA.xy
 #define uUnit uA.z
@@ -65,14 +66,18 @@ uniform vec4 uLight; // pointer light: centre from the lens centre, radius (desi
 #define uSurface uJ.rgb
 #define uLightDir uK.xy
 #define uCanvas uK.zw
+#define uPass uL.xy
 
 out vec4 fragColor;
+
+// Where the screen lies in the backdrop texture (set in main; see liquid_glass.frag).
+vec2 gShift;
 
 // A point of the control's canvas (physical px from its top-left) in the backdrop, kept inside
 // the canvas as the original's picture of it is.
 vec3 sampleAt(vec2 c) {
   vec2 p = uOrigin + clamp(c, uCanvas * 0.0005, uCanvas * 0.9995);
-  vec4 t = texture(uTexture, clamp(p, vec2(0.5), uSize - 0.5) / uSize);
+  vec4 t = texture(uTexture, clamp(p + gShift, vec2(0.5), uSize - 0.5) / uSize);
   return t.rgb + (1.0 - t.a) * uSurface;
 }
 // Mip level `lod` of a device-resolution picture: the average of a box 2^lod device px wide.
@@ -91,8 +96,9 @@ float heightAt(vec2 local) {
 }
 
 void main() {
-  vec2 frag = FlutterFragCoord().xy;
-  vec2 px = frag - uOrigin;
+  vec2 here = uPass + gl_FragCoord.xy;
+  gShift = FlutterFragCoord().xy - here;
+  vec2 px = here - uOrigin;
   vec2 p = px / uUnit;
   vec3 base = sampleAt(px);
 

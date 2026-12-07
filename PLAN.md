@@ -12,6 +12,15 @@ matching its look exactly, plus extras that suit Flutter apps.
   `tool/gen_uniforms.py` writes both `shaders/uniforms.glsl` and `lib/src/engine/uniform_layout.g.dart`.
 - **Motion:** springs and constants come from `engine.ts` (`SPRINGS`, `GLOW`, `LIGHT`, `MIRROR`…) in
   `lib/src/engine/constants.dart`.
+- **Glass inside a layer:** Impeller draws some widgets into a layer of their own: `Opacity` below 1,
+  `ImageFiltered`, `ShaderMask`, and Android's stretching overscroll. Glass inside one reads that layer's
+  texture, not the screen's, so it was drawn in the wrong place.
+  - **What went wrong:** while a list stretched on Android, the glass showed as blank. A disabled
+    control, drawn at `Opacity(0.4)`, lost its glass everywhere.
+  - **The fix:** the shaders work out the screen position as `uPass + gl_FragCoord`. `uPass` is the top-left
+    of the clips above the glass, floored (`glassPassOrigin`); the backdrop filter's layer fills that area.
+    `FlutterFragCoord − that position` then maps screen positions into the texture.
+  - **To check on a desktop:** `SUBPASS=stretch|opacity|filter` in the example puts the gallery into such a layer.
 
 ## Done: phase 0 (spike)
 - [x] Shader compiles and runs on macOS (Impeller/Metal).
