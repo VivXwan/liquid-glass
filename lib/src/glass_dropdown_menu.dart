@@ -58,8 +58,9 @@ class GlassDropdownMenuItem extends StatelessWidget {
         spacing: 10,
         children: [
           ?icon,
-          Flexible(child: label),
-          if (trailing != null) ...[const Spacer(), trailing!],
+          // One flexible child: a menu measured to its widest item counts the label once.
+          if (trailing == null) Flexible(child: label) else Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: label)),
+          ?trailing,
         ],
       ),
     );

@@ -251,6 +251,96 @@ class _PopoverSceneState extends State<PopoverScene> {
   }
 }
 
+/// The Menu demos (glass-menu-basic/options.tsx), the control 100 px down a 420 px box, centred,
+/// as tool/compare/popup.mjs crops the site. MENU=options: "View", with checks, a radio group
+/// and a shortcut.
+class MenuScene extends StatefulWidget {
+  const MenuScene({super.key});
+
+  @override
+  State<MenuScene> createState() => _MenuSceneState();
+}
+
+class _MenuSceneState extends State<MenuScene> {
+  bool _sidebar = true, _preview = false;
+  String _sort = 'name';
+
+  @override
+  Widget build(BuildContext context) {
+    const kind = String.fromEnvironment('MENU', defaultValue: 'basic');
+    final Widget menu;
+    if (kind == 'options') {
+      menu = GlassMenu(
+        icon: const Icon(Icons.tune),
+        label: 'View',
+        align: GlassPopupAlign.center,
+        minWidth: 224,
+        items: [
+          GlassMenuGroup(
+            children: [
+              const GlassMenuLabel('Show'),
+              GlassMenuCheckboxItem(label: const Text('Sidebar'), checked: _sidebar, onChanged: (v) => setState(() => _sidebar = v)),
+              GlassMenuCheckboxItem(label: const Text('Preview'), checked: _preview, onChanged: (v) => setState(() => _preview = v)),
+            ],
+          ),
+          const GlassMenuSeparator(),
+          GlassMenuGroup(
+            children: [
+              const GlassMenuLabel('Sort by'),
+              GlassMenuRadioGroup<String>(
+                value: _sort,
+                onChanged: (v) => setState(() => _sort = v),
+                children: const [
+                  GlassMenuRadioItem(value: 'name', label: Text('Name')),
+                  GlassMenuRadioItem(value: 'date', label: Text('Date modified')),
+                  GlassMenuRadioItem(value: 'size', label: Text('Size')),
+                ],
+              ),
+            ],
+          ),
+          const GlassMenuSeparator(),
+          GlassMenuItem(label: const Text('Refresh'), trailing: const GlassMenuShortcut('⌘R'), onSelected: () {}),
+        ],
+      );
+    } else {
+      menu = GlassMenu(
+        icon: const Icon(Icons.more_horiz),
+        semanticLabel: 'More',
+        align: GlassPopupAlign.center,
+        items: [
+          GlassMenuItem(icon: const Icon(Icons.favorite_border), label: const Text('Save to library'), onSelected: () {}),
+          GlassMenuItem(icon: const Icon(Icons.share_outlined), label: const Text('Share'), onSelected: () {}),
+          GlassMenuItem(icon: const Icon(Icons.download_outlined), label: const Text('Download'), onSelected: () {}),
+          GlassMenuSub(
+            icon: const Icon(Icons.drive_file_move_outline),
+            label: const Text('Move to'),
+            items: [
+              GlassMenuItem(label: const Text('Favourites'), onSelected: () {}),
+              GlassMenuItem(label: const Text('Archive'), onSelected: () {}),
+              GlassMenuItem(label: const Text('New folder…'), onSelected: () {}),
+            ],
+          ),
+          const GlassMenuSeparator(),
+          GlassMenuItem(icon: const Icon(Icons.delete_outline), label: const Text('Delete'), destructive: true, onSelected: () {}),
+        ],
+      );
+    }
+    return _Stage(
+      child: SizedBox(
+        width: 420,
+        height: 500,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 100),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: DemoGrid(centre: Offset(kind == 'options' ? 50 : 24, 24), child: menu),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The page the popup demos sit on, the scene at the top-left, in Geist.
 class _Stage extends StatelessWidget {
   const _Stage({required this.child});

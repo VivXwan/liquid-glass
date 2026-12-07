@@ -22,6 +22,7 @@ export 'src/glass_slider.dart';
 export 'src/glass_cap.dart' show GlassCap, GlassCapMark;
 export 'src/glass_checkbox.dart';
 export 'src/glass_dropdown_menu.dart';
+export 'src/glass_menu.dart' hide menuEntries;
 export 'src/glass_switch.dart';
 export 'src/glass_tabs.dart';
 export 'src/glass_tempo.dart';

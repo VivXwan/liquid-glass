@@ -299,8 +299,20 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     (`GlassPopup.tabCloses: false`), Escape shuts it. Compared with the site (`popup.mjs
     popover`): within 2 levels (p95) at rest and after a pick, about 10 open (the icons);
     the unfolding keeps the site's shape, 15–25 ms behind it at 250 ms, where it grows fastest.*
-22. **Menu** (`glass-menu.tsx`). Submenus, checkbox and radio items, groups and shortcuts; it pours
+22. ✅ **Menu** (`glass-menu.tsx`). Submenus, checkbox and radio items, groups and shortcuts; it pours
     towards the side the menu lies on.
+    *Done: `GlassMenu` (label and icon, or a round icon button) on `GlassPopup`'s grow: the
+    control's glass grows into the menu, 8 px off its side, lined up at its start. Entries:
+    `GlassMenuItem` (with a `GlassMenuShortcut`), `GlassMenuCheckboxItem` (a check, stays open),
+    `GlassMenuRadioGroup`/`GlassMenuRadioItem` (a dot), `GlassMenuGroup` under a
+    `GlassMenuLabel` (not an item), `GlassMenuSeparator`, and `GlassMenuSub`: a card of the
+    surface glass 14 px off its row, 6 px up, fading and growing from 97% in 150 ms; it opens
+    when pointed at, pressed or on the arrow away, shuts on the arrow back or when another item
+    is pointed at, and a choice in it shuts the whole menu. Items come in one after another
+    through groups. Menu rows measure their label once (a Row with two flexible children counted
+    it twice: the dropdown's too). Compared with the site (`popup.mjs menu`, 0 and 5, and the
+    submenu open): within 1 level (p95) open, 3 for the options menu; the growth at 100–250 ms
+    a little behind the site's, like the morph.*
 23. **Dialog** (`glass-dialog.tsx`). A frosted pane that rises over a dimmed page and keeps the focus.
 24. **Search** (`glass-search.tsx`). Its layers bud off the empty field as droplets and melt back as you
     type; the field grows down into results (sync or async).

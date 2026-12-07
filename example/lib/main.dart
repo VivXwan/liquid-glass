@@ -94,6 +94,7 @@ class DemoApp extends StatelessWidget {
       'select' => const SelectScene(),
       'dropdown' => const DropdownScene(),
       'popover' => const PopoverScene(),
+      'menu' => const MenuScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };
