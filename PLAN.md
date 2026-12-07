@@ -713,6 +713,16 @@ motion; tests; a gallery entry and a demo screen; one commit.
 46. **A glass app bar.** `GlassSliverAppBar`: a large title over the page that folds into a small
     one as it scrolls; round glass buttons for back and actions; the bar's glass comes in as the
     content passes under it.
+    ✅ *Done: `GlassSliverAppBar(title, leading, automaticallyImplyLeading, actions, largeTitle,
+    toolbarHeight 52, titleStyle, largeTitleStyle)`, a pinned sliver. The large title (34,
+    bold) sits in a 52 px row under the bar and scrolls up under it, fading over the second half;
+    the small one (17, semibold, centred) fades in over the last quarter (only one is read out
+    at a time). With nothing under the bar it has no fill; once the page passes under it (or the
+    large title has folded) the scroll edge fades in over 220 ms: the page blurred (sigma 10) and
+    veiled in its colour at 72%, the veil fading out 24 px below. A page that can go back gets a
+    round glass back button; actions are round `GlassButton`s. Done as iOS 26 draws it, with no
+    glass slab across the top: the plan's "bar's glass" is that scroll edge. Demo: "App bar"
+    (SCENE=appbar, SCROLL=px).*
 47. **A glass text field (`GlassTextField`).** A field of glass, one line or many, with label, hint,
     prefix and suffix, focused as the search field is.
 48. **Testing helpers.** `package:liquid_glass_ui/testing.dart`: set up widget tests with glass

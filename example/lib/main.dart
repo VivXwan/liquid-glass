@@ -32,6 +32,7 @@ import 'screen.dart';
 import 'sheet.dart';
 import 'context_menu.dart';
 import 'vibrant.dart';
+import 'app_bar.dart';
 import 'slide.dart';
 import 'slider.dart';
 import 'switch.dart';
@@ -143,6 +144,7 @@ class DemoApp extends StatelessWidget {
       'sheet' => const SheetScene(),
       'context' => const ContextMenuScene(),
       'vibrant' => const VibrantScene(),
+      'appbar' => AppBarScene(controller: _scrollController),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };
