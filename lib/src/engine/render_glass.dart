@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'glass_lens.dart';
+import '../glass_backdrop_group.dart';
 import 'glass_neighbours.dart';
 
 /// Draws one glass canvas: the lens shader run over the backdrop, inside its own bounds.
@@ -21,8 +22,9 @@ class GlassCanvas extends LeafRenderObjectWidget {
   final bool cohesive;
 
   @override
-  RenderGlassCanvas createRenderObject(BuildContext context) =>
-      RenderGlassCanvas(program, lens, MediaQuery.devicePixelRatioOf(context))..cohesive = cohesive;
+  RenderGlassCanvas createRenderObject(BuildContext context) => RenderGlassCanvas(program, lens, MediaQuery.devicePixelRatioOf(context))
+    ..cohesive = cohesive
+    ..backdropId = GlassBackdropGroup.idOf(context);
 
   @override
   void updateRenderObject(BuildContext context, RenderGlassCanvas renderObject) {
@@ -30,7 +32,8 @@ class GlassCanvas extends LeafRenderObjectWidget {
       ..program = program
       ..lens = lens
       ..cohesive = cohesive
-      ..devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+      ..devicePixelRatio = MediaQuery.devicePixelRatioOf(context)
+      ..backdropId = GlassBackdropGroup.idOf(context);
   }
 }
 
@@ -39,6 +42,15 @@ class RenderGlassCanvas extends RenderBox {
 
   /// A button's glass: it melts into other buttons' glass within reach.
   bool cohesive = false;
+
+  /// The backdrop this glass shares with the rest of its [GlassBackdropGroup], if it is in one.
+  int? get backdropId => _backdropId;
+  int? _backdropId;
+  set backdropId(int? value) {
+    if (value == _backdropId) return;
+    _backdropId = value;
+    markNeedsPaint();
+  }
 
   /// The glass this canvas draws, as last given.
   GlassLens get lens => _lens;
@@ -246,7 +258,7 @@ class _GlassLayer extends ContainerLayer {
   @override
   void addToScene(ui.SceneBuilder builder) {
     final ui.ImageFilter filter = glass.attached ? glass._filterNow() : ui.ImageFilter.blur();
-    engineLayer = builder.pushBackdropFilter(filter, oldLayer: engineLayer as ui.BackdropFilterEngineLayer?);
+    engineLayer = builder.pushBackdropFilter(filter, oldLayer: engineLayer as ui.BackdropFilterEngineLayer?, backdropId: glass._backdropId);
     addChildrenToScene(builder);
     builder.pop();
   }

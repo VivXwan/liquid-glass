@@ -5,8 +5,12 @@ import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 /// so scrolling moves each item's cached layer and does not paint it again.
 /// For measuring: the same list with plain boxes instead of glass (--dart-define=NO_GLASS=true).
 /// PAIRS=true: two buttons 3 px apart in every row, melted into one body (COHESION).
+/// FIXED=true: one page under the whole list (its rows clear), so every glass reads the same
+/// page; SHARED=true as well puts the list in a GlassBackdropGroup, one picture of it for all.
 const _noGlass = bool.fromEnvironment('NO_GLASS');
 const _pairs = bool.fromEnvironment('PAIRS');
+const _fixed = bool.fromEnvironment('FIXED');
+const _shared = bool.fromEnvironment('SHARED');
 
 class ScrollScene extends StatelessWidget {
   const ScrollScene({super.key, required this.controller});
@@ -15,16 +19,27 @@ class ScrollScene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassScope(
-      child: Material(
-        child: ListView.builder(
-          controller: controller,
-          itemCount: 40,
-          itemExtent: 120,
-          itemBuilder: (context, i) => _Item(index: i),
-        ),
-      ),
+    Widget list = ListView.builder(
+      controller: controller,
+      itemCount: 40,
+      itemExtent: 120,
+      itemBuilder: (context, i) => _Item(index: i),
     );
+    if (_shared) list = GlassBackdropGroup(child: list);
+    if (_fixed) {
+      // The page: bands of colour and fine lines, still while the list scrolls over it.
+      list = Stack(
+        fit: StackFit.expand,
+        children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < 6; i++) Expanded(child: ColoredBox(color: HSVColor.fromAHSV(1, i * 60.0, 0.75, 0.9).toColor())),
+          ]),
+          for (var y = 8.0; y < 2000; y += 16) Positioned(left: 0, right: 0, top: y, height: 4, child: const ColoredBox(color: Color(0x80FFFFFF))),
+          list,
+        ],
+      );
+    }
+    return GlassScope(child: Material(type: _fixed ? MaterialType.transparency : MaterialType.canvas, child: list));
   }
 }
 
@@ -39,9 +54,10 @@ class _Item extends StatelessWidget {
     return Stack(
       alignment: Alignment.center,
       children: [
-        Positioned.fill(child: ColoredBox(color: color)),
+        if (!_fixed) Positioned.fill(child: ColoredBox(color: color)),
         // Horizontal lines: a glass that reads the wrong place shows them broken at its rim.
-        for (var y = 8.0; y < 120; y += 16)
+        if (!_fixed)
+          for (var y = 8.0; y < 120; y += 16)
           Positioned(
             left: 0,
             right: 0,

@@ -563,6 +563,15 @@ Found going back over parts D to F against the original; each done as a step of 
     strongly as the site (Clear next to Save, measured in step 2),
     `BackdropGroup` sharing, a lower-quality mode for slow devices and low-power mode. Profile on a
     mid-range Android phone and an older iPhone.
+    *In progress. Done: `GlassBackdropGroup`, the glass under it sharing one picture of the page
+    (Impeller's backdrop id; Flutter's own `BackdropKey` keeps its id private, so the kit gives out
+    its own). Opt-in only: each glass sees the page as it was at the first, so it is for glass that
+    lies over neither glass nor what is painted after the first (a list over one page, not rows
+    that paint their own backgrounds; SCENE=scroll FIXED=true [SHARED=true] shows both). Captures
+    shared and not are the same to 4 levels in 255. Its gain is GPU time (one full-screen copy
+    instead of one per glass), which a Mac's raster times do not show (1.6–2.1 ms either way):
+    it is to be measured on a phone. Left: the rim's 72 reads, the low-quality mode, and the
+    profiling on a phone and an older iPhone.*
 35. **The example app.** One screen per component that rebuilds its docs demo, plus a full screen built
     from them (after the site's "Building a screen"). This is the app you test.
 36. **Release.** Golden tests from the compare scenes, API docs, README, CHANGELOG, then pub.dev

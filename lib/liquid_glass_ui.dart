@@ -7,6 +7,7 @@ export 'src/engine/outer_shadow.dart' show ShadowLayer;
 export 'src/engine/render_glass.dart' show GlassStats;
 export 'src/glass_accordion.dart';
 export 'src/glass_action_button.dart';
+export 'src/glass_backdrop_group.dart';
 export 'src/glass_badge.dart';
 export 'src/glass_bar.dart';
 export 'src/glass_button.dart';
