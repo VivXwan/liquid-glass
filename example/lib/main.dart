@@ -27,6 +27,7 @@ import 'gallery.dart';
 import 'group.dart';
 import 'popups.dart';
 import 'scroll.dart';
+import 'refresh.dart';
 import 'screen.dart';
 import 'slide.dart';
 import 'slider.dart';
@@ -134,6 +135,7 @@ class DemoApp extends StatelessWidget {
           child: SizedBox(width: _screenW.toDouble(), height: _screenW * 0.625, child: const ScreenScene()),
         ),
       'screen' => const ScreenScene(),
+      'refresh' => const RefreshScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };

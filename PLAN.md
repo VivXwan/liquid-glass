@@ -609,6 +609,53 @@ Found going back over parts D to F against the original; each done as a step of 
 36. **Release.** Golden tests from the compare scenes, API docs, README, CHANGELOG, then pub.dev
     (the name `liquid_glass_ui` to be checked).
 
+### Part H: what Flutter can add (not in the original)
+Each step: a widget or option the React kit has no counterpart for, in the kit's own look and
+motion; tests; a gallery entry and a demo screen; one commit.
+
+37. **`GlassShape`, glass of any body and blob.** A plain widget that draws one lens over its own box
+    (a rounded body, and a second body melted into it by a neck), the clear glass's look from the
+    theme: the base for glass that is neither a button nor a card (the refresh drop).
+    ✅ *Done: `GlassShape(body:, radius:, blob: GlassShapeBlob(rect:, softness:, neck:), tint:,
+    optics:, child:)`, the lens of a resting clear glass over the widget's whole box (the theme's
+    optics under its own, the scope's page), the plain look where it cannot be drawn. Checked
+    through the refresh drop's captures; tests of the plain look.*
+38. **Pull to refresh as a drop of glass (`GlassRefreshIndicator`).** Pulled down, a drop of glass
+    hangs from the top on a neck that thins as it stretches; past the line it lets go, rounds and
+    spins while the work runs, then rises back and melts away. Bouncing and clamping lists alike.
+    ✅ *Done: `GlassRefreshIndicator(onRefresh:, triggerDistance: 88, edgeOffset:)`, and `show()` on
+    its state. A drop on a neck (the shader's blob melt only bridges a gap more than twice as soft
+    as it is wide, so the softness starts at 90 px and the neck keeps it narrow), a snap haptic as
+    it lets go at the line, a ring that turns while the work runs (still under reduced motion),
+    the drop rising back into the edge after. The list's own motion after the finger lifts (a
+    bounce back, a fling) ends the pull: taken as the pull it let a long pull fall short.
+    Demos: "Pull to refresh" (SCENE=refresh, CLAMP=true for a clamping list).*
+39. **A sheet of glass (`showGlassSheet`).** From the bottom, at detents (half, full, your own);
+    dragged between them by its grabber or its content's scroll, flung down to close; floating
+    clear of the edges below the top detent, flush at it (iOS 26). Given the control it opens
+    from, it morphs out of it (the popup's morph) and back into it.
+40. **A tab bar that shrinks on scroll.** `GlassNavigationBar(minimized:)`, and
+    `GlassScrollMinimize` that says when: scrolling on folds the bar into the chosen item's pill,
+    scrolling back (or a tap on it) opens it again.
+41. **A context menu (`GlassContextMenu`).** Long-pressed (or right-clicked), the widget lifts, the
+    page dims and blurs behind it, and a glass menu opens beside it; the menu's items as
+    `GlassMenu`'s.
+42. **Corners as Apple draws them.** `GlassOptics(cornerSmoothing:)`: a squircle in place of the
+    round corner, in the shader's shape and in the plain look and its clips (`ClipRSuperellipse`).
+43. **Text that reads on any backdrop (`GlassVibrantText`).** Its ink chosen per pixel from what
+    lies behind it, dark over light and light over dark, as Apple's labels on glass.
+44. **Adaptive quality.** `GlassQuality.adaptive`: full until frames run late while glass is
+    drawn, low until they have kept time a while.
+45. **A truer look without the shader.** Where glass cannot be drawn (the web, Skia): a blurred,
+    tinted body with a lit rim and a sheen, nearer the glass than the plain fill.
+46. **A glass app bar.** `GlassSliverAppBar`: a large title over the page that folds into a small
+    one as it scrolls; round glass buttons for back and actions; the bar's glass comes in as the
+    content passes under it.
+47. **A glass text field (`GlassTextField`).** A field of glass, one line or many, with label, hint,
+    prefix and suffix, focused as the search field is.
+48. **Testing helpers.** `package:liquid_glass_ui/testing.dart`: set up widget tests with glass
+    (moving as if drawn), and wait for its motion to settle.
+
 ### Measured so far
 Working out each glass's place per frame costs 4–16 µs per glass (about 0.1 ms a frame for 8–18 glass),
 and unchanged glass reuses its last filter. The real cost is the shader on the GPU: about 1 ms a frame

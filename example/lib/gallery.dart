@@ -18,6 +18,7 @@ import 'hero.dart';
 import 'main.dart' show DemoPage, appMode;
 import 'popups.dart';
 import 'ripple.dart';
+import 'refresh.dart';
 import 'screen.dart';
 import 'sweep.dart';
 import 'toast.dart';
@@ -785,6 +786,7 @@ class _Scenes extends StatelessWidget {
     ('Sweep, a slide', 'sweep', () => const SweepScene(kind: 'slide')),
     ('Navigation and tab bars', 'bars', () => const BarsScene()),
     ('Glass across routes', 'hero', () => const HeroScene()),
+    ('Pull to refresh', 'refresh', () => const RefreshScene()),
     ('Tuner', 'tuner', () => const TunerScene()),
   ];
 
