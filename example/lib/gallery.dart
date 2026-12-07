@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'accordion.dart';
 import 'action.dart';
 import 'badge.dart';
 import 'card.dart';
@@ -563,6 +564,10 @@ class _ComponentsState extends State<_Components> {
                 ),
               ),
             ]),
+            _section('Accordion', 'Pills that grow into cards; tiles that part to let one open.', [
+              LayoutBuilder(builder: (context, box) => AccordionScene.pills(width: math.min(576, box.maxWidth), height: 470)),
+              LayoutBuilder(builder: (context, box) => AccordionScene.tiles(width: math.min(448, box.maxWidth))),
+            ]),
           ],
         ),
       ),
@@ -714,6 +719,8 @@ class _Scenes extends StatelessWidget {
     ('Menu', 'menu', () => const MenuScene()),
     ('Dialog', 'dialog', () => const DialogScene()),
     ('Search', 'search', () => const SearchScene()),
+    ('Accordion', 'accordion', () => const AccordionScene(kind: 'pills')),
+    ('Accordion, tiles', 'accordion', () => const AccordionScene(kind: 'tiles')),
   ];
 
   @override

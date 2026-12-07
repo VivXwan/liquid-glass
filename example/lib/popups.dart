@@ -7,8 +7,9 @@ import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 /// own colour, 13 × 7 cells of 40 px, each drawing its own top and left line, fainter towards
 /// the edge. Centred on its child's [centre] (from the child's top-left).
 class DemoGrid extends StatelessWidget {
-  const DemoGrid({super.key, required this.centre, required this.child});
+  const DemoGrid({super.key, required this.centre, required this.child, this.cols = 13, this.rows = 7});
   final Offset centre;
+  final int cols, rows;
   final Widget child;
 
   @override
@@ -18,11 +19,11 @@ class DemoGrid extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         Positioned(
-          left: centre.dx - 13 * 20,
-          top: centre.dy - 7 * 20,
-          width: 13 * 40,
-          height: 7 * 40,
-          child: CustomPaint(painter: _Grid(dark ? const Color(0x1AFFFFFF) : const Color(0x1A000000))),
+          left: centre.dx - cols * 20,
+          top: centre.dy - rows * 20,
+          width: cols * 40.0,
+          height: rows * 40.0,
+          child: CustomPaint(painter: _Grid(dark ? const Color(0x1AFFFFFF) : const Color(0x1A000000), cols, rows)),
         ),
         child,
       ],
@@ -31,11 +32,11 @@ class DemoGrid extends StatelessWidget {
 }
 
 class _Grid extends CustomPainter {
-  _Grid(this.line);
+  _Grid(this.line, this.cols, this.rows);
   final Color line;
-  static const cols = 13, rows = 7;
+  final int cols, rows;
 
-  static double fade(int col, int row) {
+  double fade(int col, int row) {
     final d = math.sqrt(math.pow((col - (cols - 1) / 2) / (cols / 2), 2) + math.pow((row - (rows - 1) / 2) / (rows / 2), 2));
     return ((1 - d) / 0.45).clamp(0.0, 1.0);
   }
@@ -54,7 +55,7 @@ class _Grid extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Grid old) => old.line != line;
+  bool shouldRepaint(_Grid old) => old.line != line || old.cols != cols || old.rows != rows;
 }
 
 const _page = Color(0xFFECECEE);
@@ -73,7 +74,7 @@ class _SelectSceneState extends State<SelectScene> {
 
   @override
   Widget build(BuildContext context) {
-    return _Stage(
+    return Stage(
       child: Padding(
         padding: const EdgeInsets.only(left: 82, top: 32),
         child: DemoGrid(
@@ -114,7 +115,7 @@ class DropdownScene extends StatelessWidget {
   Widget build(BuildContext context) {
     const kind = String.fromEnvironment('DD', defaultValue: 'over');
     if (kind == 'group') {
-      return _Stage(
+      return Stage(
         child: SizedBox(
           width: 420,
           height: 460,
@@ -164,7 +165,7 @@ class DropdownScene extends StatelessWidget {
       );
     }
     final stretch = kind == 'stretch';
-    return _Stage(
+    return Stage(
       child: SizedBox(
         width: 420,
         height: 460,
@@ -211,7 +212,7 @@ class _PopoverSceneState extends State<PopoverScene> {
   @override
   Widget build(BuildContext context) {
     final label = _times.where((t) => t.$1 == _picked).map((t) => t.$2).firstOrNull ?? 'Remind me';
-    return _Stage(
+    return Stage(
       child: SizedBox(
         width: 420,
         height: 460,
@@ -325,7 +326,7 @@ class _MenuSceneState extends State<MenuScene> {
         ],
       );
     }
-    return _Stage(
+    return Stage(
       child: SizedBox(
         width: 420,
         height: 500,
@@ -401,7 +402,7 @@ class _DialogSceneState extends State<DialogScene> {
   @override
   Widget build(BuildContext context) {
     const alert = String.fromEnvironment('DIALOG') == 'alert';
-    return _Stage(
+    return Stage(
       child: SizedBox(
         width: 550,
         height: 450,
@@ -501,7 +502,7 @@ class _SearchSceneState extends State<SearchScene> {
 
   @override
   Widget build(BuildContext context) {
-    return _Stage(
+    return Stage(
       child: SizedBox(
         width: 520,
         height: 460,
@@ -528,8 +529,8 @@ class _SearchSceneState extends State<SearchScene> {
 }
 
 /// The page the popup demos sit on, the scene at the top-left, in Geist.
-class _Stage extends StatelessWidget {
-  const _Stage({required this.child});
+class Stage extends StatelessWidget {
+  const Stage({super.key, required this.child});
   final Widget child;
 
   @override

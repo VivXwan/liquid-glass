@@ -49,6 +49,7 @@ class GlassButton extends StatefulWidget {
     this.borderColor,
     this.borderRadius,
     this.width,
+    this.height,
     this.padding,
     this.tempo,
     this.optics = const GlassOptics(),
@@ -84,6 +85,9 @@ class GlassButton extends StatefulWidget {
 
   /// A fixed width. Left out: as wide as the label and the padding.
   final double? width;
+
+  /// Overrides the [size]'s height (a 36 px disc: `width: 36, height: 36, padding: 0`).
+  final double? height;
 
   /// Room either side of the label. Left out: the size's own.
   final double? padding;
@@ -181,7 +185,7 @@ class _GlassButtonState extends State<GlassButton> {
       optics: widget.optics,
       pull: widget.pull,
       child: SizedBox(
-        height: size.height,
+        height: widget.height ?? size.height,
         width: widget.width,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: widget.padding ?? size.paddingX),

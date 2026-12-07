@@ -344,8 +344,25 @@ Each step names its source in the original (`src/components/liquid-glass/`).
 
 ### Part E: choreography
 
-25. **Accordion** (`glass-accordion.tsx`). Pills that grow into cards while the others make room, with
+25. ✅ **Accordion** (`glass-accordion.tsx`). Pills that grow into cards while the others make room, with
     up and down buttons; also a block of tiles that part.
+    *Done: `GlassAccordion` (a controller or `initialValue`/`onChanged`, `multiple`, `collapsible`,
+    `bounce`, tempo, the surface glass) around a `GlassAccordionList` of `GlassAccordionItem`s, and
+    `GlassAccordionPrevious`/`Next`/`Close`, 36 px glass discs placed where you like, shown only
+    while a card is open. Pills: 56 px, 12 apart; one grows in width and height together into a
+    card (at most 400 px, or the accordion less 80) on cubic-bezier(0.645, 0.045, 0.355, 1) over
+    450 ms, turning back half way as a reversed CSS transition does, and is lit as it opens. Its
+    label fades and shrinks to 90% in 150 ms and returns 200 ms into the close. The content is there
+    at once, as on the live site (its `starting-style` arrival does not play there), and fades out
+    in 150 ms. The focus goes into the card from its label and back to the pill on Escape or the
+    close button; arrows walk the labels. Tiles: the open one stands 10 px off its neighbours with
+    all corners 18 px, closed ones overlap by 1 px, and the height, the space and the corners ride
+    a spring of 300/20 (it goes past its size and, closing, sinks under nothing), while the answer
+    clears from a 2 px blur. `GlassButton` gained `height` and `GlassCard` `shadows`. The demos use
+    Hindu philosophy (the five yamas; questions on the Gita and the Upanishads). Compared with the
+    site (`accordion.mjs`): the pills at rest and open (the card's size, the buttons' places) and
+    the tiles at rest, open and mid-spring line up; the text sits about 1 px lower. Not ported:
+    find in page (`hiddenUntilFound`).*
 26. **Page ripple** (`glass-gather.ts`). The page leans in towards a point, lets go, and a ripple runs out.
     A full-screen backdrop shader of its own.
 27. **Toast** (`glass-toast.tsx`). It arrives out of that ripple; toasts stack, open into a list under

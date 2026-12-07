@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 
+import 'accordion.dart';
 import 'action.dart';
 import 'badge.dart';
 import 'card.dart';
@@ -100,6 +101,7 @@ class DemoApp extends StatelessWidget {
       'menu' => const MenuScene(),
       'dialog' => const DialogScene(),
       'search' => const SearchScene(),
+      'accordion' => const AccordionScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };

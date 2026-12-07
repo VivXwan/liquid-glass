@@ -32,6 +32,7 @@ class GlassCard extends StatelessWidget {
     this.width,
     this.height,
     this.padding,
+    this.shadows = shadow,
   });
 
   final Widget? child;
@@ -59,6 +60,9 @@ class GlassCard extends StatelessWidget {
 
   final double? width, height;
   final EdgeInsetsGeometry? padding;
+
+  /// The shadow under it, painted only outside it (default [shadow]).
+  final List<ShadowLayer> shadows;
 
   /// The card's own glass (CARD_OPTICS): the rim pulls the backdrop towards the centre by 6.5%
   /// of the viewport, fading as (1 − d / (0.7 × half))^12, so the bend stays close to the edge;
@@ -121,7 +125,7 @@ class GlassCard extends StatelessWidget {
     final dark = ThemeData.estimateBrightnessForColor(GlassScope.surfaceOf(context)) == Brightness.dark;
     final cover = (tint ?? (dark ? darkTint : lightTint)).clamp(0.0, 1.0);
     return CustomPaint(
-      painter: OuterShadow(borderRadius, direction, shadow),
+      painter: OuterShadow(borderRadius, direction, shadows),
       child: GlassLayer(
         material: material,
         tint: tint ?? lightTint,
