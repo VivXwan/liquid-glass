@@ -79,7 +79,7 @@ class _GlassSelectState<T> extends State<GlassSelect<T>> {
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1.5),
               ),
             ),
-            const Opacity(opacity: 0.6, child: _Chevron()),
+            const Opacity(opacity: 0.6, child: GlassChevron()),
           ],
         ),
       ),
@@ -156,9 +156,10 @@ class _GlassSelectState<T> extends State<GlassSelect<T>> {
   }
 }
 
-/// `m6 9 6 6 6-6` in a 24-unit box, 2 wide with round ends, 16 px.
-class _Chevron extends StatelessWidget {
-  const _Chevron();
+/// The chevron of a select or a menu's control: `m6 9 6 6 6-6` in a 24-unit box, 2 wide with
+/// round ends, 16 px, in the icon colour.
+class GlassChevron extends StatelessWidget {
+  const GlassChevron({super.key});
 
   @override
   Widget build(BuildContext context) {

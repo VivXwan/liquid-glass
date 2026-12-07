@@ -96,6 +96,101 @@ class _SelectSceneState extends State<SelectScene> {
   }
 }
 
+/// The Dropdown Menu demos (glass-dropdown-menu-basic/stretch/group.tsx), laid out as
+/// tool/compare/popup.mjs crops the site: a 420 px box, the control's top 170 px down, centred.
+/// DD=stretch: "Actions" swells its list out below; DD=group: "More" in the message toolbar.
+class DropdownScene extends StatelessWidget {
+  const DropdownScene({super.key});
+
+  static List<Widget> get _actions => [
+    GlassDropdownMenuItem(icon: const Icon(Icons.edit_outlined), label: const Text('Rename'), onSelected: () {}),
+    GlassDropdownMenuItem(icon: const Icon(Icons.copy_outlined), label: const Text('Duplicate'), onSelected: () {}),
+    GlassDropdownMenuItem(icon: const Icon(Icons.share_outlined), label: const Text('Share'), onSelected: () {}),
+    const GlassDropdownMenuSeparator(),
+    GlassDropdownMenuItem(icon: const Icon(Icons.delete_outline), label: const Text('Delete'), destructive: true, onSelected: () {}),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    const kind = String.fromEnvironment('DD', defaultValue: 'over');
+    if (kind == 'group') {
+      return _Stage(
+        child: SizedBox(
+          width: 420,
+          height: 460,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                right: 184,
+                top: 170,
+                child: GlassButtonGroup(
+                  semanticLabel: 'Message',
+                  children: [
+                    GlassButtonGroup(
+                      color: const Color(0xFF171717),
+                      foregroundColor: Colors.white,
+                      children: [GlassButtonGroupItem(semanticLabel: 'Back', onPressed: () {}, child: const Icon(Icons.arrow_back))],
+                    ),
+                    GlassButtonGroup(
+                      children: [
+                        GlassButtonGroupItem(reveal: 'Archive', revealed: true, onPressed: () {}, child: const Icon(Icons.archive_outlined)),
+                        GlassButtonGroupItem(reveal: 'Report', revealed: true, onPressed: () {}, child: const Icon(Icons.outlined_flag)),
+                      ],
+                    ),
+                    GlassButtonGroup(
+                      material: GlassMaterial.clear,
+                      children: [GlassButtonGroupItem(reveal: 'Snooze', revealed: true, onPressed: () {}, child: const Icon(Icons.schedule))],
+                    ),
+                    GlassDropdownMenu(
+                      inGroup: true,
+                      over: GlassPopupOver.center,
+                      semanticLabel: 'More',
+                      icon: const Icon(Icons.more_horiz),
+                      items: [
+                        GlassDropdownMenuItem(icon: const Icon(Icons.mark_email_read_outlined), label: const Text('Mark as read'), onSelected: () {}),
+                        GlassDropdownMenuItem(icon: const Icon(Icons.label_outline), label: const Text('Add label'), onSelected: () {}),
+                        GlassDropdownMenuItem(icon: const Icon(Icons.notifications_off_outlined), label: const Text('Mute thread'), onSelected: () {}),
+                        const GlassDropdownMenuSeparator(),
+                        GlassDropdownMenuItem(icon: const Icon(Icons.delete_outline), label: const Text('Delete'), destructive: true, onSelected: () {}),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final stretch = kind == 'stretch';
+    return _Stage(
+      child: SizedBox(
+        width: 420,
+        height: 460,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 170),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: DemoGrid(
+              centre: Offset(stretch ? 64.5 : 65.5, 24),
+              child: GlassDropdownMenu(
+                label: stretch ? 'Actions' : 'Options',
+                over: stretch ? null : GlassPopupOver.center,
+                height: 48,
+                paddingX: 24,
+                fontSize: 15,
+                trailingIcon: const GlassChevron(),
+                items: _actions,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The page the popup demos sit on, the scene at the top-left, in Geist.
 class _Stage extends StatelessWidget {
   const _Stage({required this.child});

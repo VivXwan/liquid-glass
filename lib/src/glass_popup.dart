@@ -284,6 +284,7 @@ class GlassPopup extends StatefulWidget {
     this.contentMaxHeight,
     this.itemCount = 0,
     this.focusIndex,
+    this.focusItemOnPointer = true,
     this.fill,
     this.enabled = true,
     this.tempo,
@@ -319,6 +320,11 @@ class GlassPopup extends StatefulWidget {
 
   /// The item that takes the focus as the popup opens (null: the first).
   final int? focusIndex;
+
+  /// Opened by a pointer, the surface's item ([focusIndex]) takes the focus and lights, as a
+  /// select's does; false: the surface itself does, as a menu's, and an item lights once the
+  /// pointer moves onto it or a key moves to it. Opened by a key an item always takes it.
+  final bool focusItemOnPointer;
 
   /// A control painted in its own colour: the glass takes it whole, and the surface follows it.
   final Color? fill;
@@ -1623,6 +1629,10 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
   void _focusSurface() {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_isOpen) return;
+      if (!widget.focusItemOnPointer && !widget.controller._byKey) {
+        _surfaceFocus.requestFocus();
+        return;
+      }
       final keys = _items.keys.toList()..sort();
       final want = widget.focusIndex;
       final node = (want != null ? _items[want] : null) ?? (keys.isEmpty ? null : _items[keys.first]);
@@ -2006,20 +2016,23 @@ class _GlassPopupItemState extends State<GlassPopupItem> {
         enabled: widget.enabled,
         mouseCursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
         onFocusChange: (f) => setState(() => _focused = f),
-        onShowHoverHighlight: (h) {
-          if (h && widget.enabled) _focus.requestFocus();
-        },
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
             _choose();
             return null;
           }),
         },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: widget.enabled ? (d) => scope?.onPick(d.globalPosition) : null,
-          onTapUp: widget.enabled ? (d) => _choose(at: d.globalPosition) : null,
-          child: row,
+        // Only a pointer that moves lights an item: not one the list opened under.
+        child: MouseRegion(
+          onHover: (_) {
+            if (widget.enabled && !_focus.hasFocus) _focus.requestFocus();
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: widget.enabled ? (d) => scope?.onPick(d.globalPosition) : null,
+            onTapUp: widget.enabled ? (d) => _choose(at: d.globalPosition) : null,
+            child: row,
+          ),
         ),
       ),
     );

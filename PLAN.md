@@ -278,7 +278,17 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     select`) at rest, opening (100, 250 and 500 ms) and open: within 1 level at rest and 4 open
     (p95); the motion keeps the original's shape frame by frame, a frame or two ahead of the
     site's, whose first frames also paint its picture of the page.*
-20. **Dropdown Menu** (`glass-dropdown-menu.tsx`), opening from a button or a whole Button Group.
+20. ✅ **Dropdown Menu** (`glass-dropdown-menu.tsx`), opening from a button or a whole Button Group.
+    *Done: `GlassDropdownMenu` (items with an icon, destructive in red, disabled, separators;
+    label, icon and trailing icon on its own glass control, or `inGroup`: a 52 × 40 pill of a
+    toolbar's white glass) on `GlassPopup`: stretched out 12 px below, or with `over` the
+    control unfolds into the menu (morph, around it or from its edge). `GlassChevron` is the
+    select's chevron, public. As a menu (Radix), a pointer opens it on the surface, and an item
+    lights only once the pointer moves onto it (a list opening under a still pointer lights
+    nothing; this also changed the select's items, which lit on enter); a key opens it on the
+    first item. Compared with the site's three demos (`popup.mjs dropdown-menu`, 0, 1 and 5):
+    within 2 levels (p95) at rest and open; at 250 ms the morph is a little behind the site's.
+    Hugeicons are Material icons in the example.*
 21. **Popover** (`glass-popover.tsx`). The button lets go of its label and unfolds into the surface.
 22. **Menu** (`glass-menu.tsx`). Submenus, checkbox and radio items, groups and shortcuts; it pours
     towards the side the menu lies on.

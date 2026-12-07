@@ -92,6 +92,7 @@ class DemoApp extends StatelessWidget {
       'switch' => const SwitchScene(),
       'checkbox' => const CheckboxScene(),
       'select' => const SelectScene(),
+      'dropdown' => const DropdownScene(),
       'demo' => const GlassScope(child: DemoPage()),
       _ => GalleryPage(controller: _scrollController),
     };
