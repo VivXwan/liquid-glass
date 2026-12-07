@@ -244,9 +244,31 @@ Each step names its source in the original (`src/components/liquid-glass/`).
 
 ### Part D: surfaces that grow out of their button
 
-18. **GlassPopup** (`glass-popup.tsx`). The shared building block: a surface swells out of its button as
+18. ✅ **GlassPopup** (`glass-popup.tsx`). The shared building block: a surface swells out of its button as
     one body of glass, holds on by a neck that thins and snaps, and closes by the same motion backwards.
     It sits in Flutter's overlay, positioned by the anchor, and keeps both as one glass shape.
+    *Done: `GlassPopup` with a `GlassPopupController`, its three openings (`stretch`, `morph`,
+    `grow`) on the original's springs (GOOEY, MORPH, MENU, QUICK), `GlassPopupItem`,
+    `GlassPopupSeparator` and `GlassPopupText`. As in the original, two canvases draw one shape:
+    the control's under its label, kept to its box while the surface is out, and the surface's
+    in an `OverlayPortal`, with a hole where the control is. The overlay follows the control
+    through a `CompositedTransformFollower`, so it scrolls with it without being rebuilt. The
+    stretch records its opening frame by frame and plays it backwards to close; the morph
+    carries the list on the glass (zoomed, cut to it, out of a blur) and brings the label back
+    letter by letter; the grow pours the control's outline towards the surface. The light of the
+    press that opens it grows with the surface, a choice lights it around itself, and a press
+    lights it where it lands. Shut, the control is a button (hover swell, press growth); the
+    surface opens when the press is let go on it, and from the keyboard (Enter, Space, the
+    arrows) it opens and shuts at once. The surface takes the focus; the arrows move it, and
+    Escape, Tab and a press outside shut it. Placement is UI SDK's: side, align and offset,
+    flipped when there is no room, kept 5 px inside the screen. Without Impeller it is a plain
+    frosted panel. Not ported: the control's pull (drag) while shut, and the content's white
+    bloom under a morph's light (it only brightens).
+    Along the way: the rim's mirror read four taps a quarter box apart where the original reads
+    a mip level of the whole box. Text near a rim (a select's label) showed in it as crisp
+    copies, so each of its nine reads now takes its taps on its own turn of a spiral out to half
+    the box. The example captures around the navigator, so what opens in the overlay is in the
+    picture (`tool/compare/popup.mjs` drives the site's demos the same way: press, pick, frames).*
 19. **Select** (`glass-select.tsx`).
 20. **Dropdown Menu** (`glass-dropdown-menu.tsx`), opening from a button or a whole Button Group.
 21. **Popover** (`glass-popover.tsx`). The button lets go of its label and unfolds into the surface.

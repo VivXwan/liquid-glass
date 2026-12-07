@@ -168,8 +168,24 @@ float field(vec2 p) {
 // the page as painted so far: glass painted after this one is not in it yet, so it is laid over
 // as what it looks like from afar, its body in its colour, as soft as the gathered patch (uLate:
 // its centre from the lens centre and half size; uLateLook: its colour and corner radius).
-vec3 around(vec2 d, float spread) {
-  vec3 c = backdropLod(toUv(d), log2(max(spread * uUnit, 1.0)));
+// The original reads a mip level of a half-size picture of the surroundings: a box 2^L wide,
+// averaged. Four taps a quarter box apart left text near the rim as crisp copies; each of the
+// mirror's nine reads (k) takes its four on its own turn of a spiral out to half the box instead,
+// so between them they cover it.
+vec3 aroundLod(vec2 p, float lod, float k) {
+  if (lod < 0.05) return sampleAt(p);
+  float o = exp2(lod) * 0.5;
+  vec3 c = vec3(0.0);
+  for (int j = 0; j < 4; j++) {
+    float f = k * 4.0 + float(j) + 0.5;
+    float r = o * sqrt(f / 36.0);
+    float a = f * 2.39996323;
+    c += sampleAt(p + r * vec2(cos(a), sin(a)));
+  }
+  return c * 0.25;
+}
+vec3 around(vec2 d, float spread, float k) {
+  vec3 c = aroundLod(toUv(d), log2(max(spread * uUnit, 1.0)), k);
   vec2 p = d - uCenter;
   // The original's mip level of a box 2^L wide, read bilinearly, blurs with a deviation of half
   // that box: an edge under it rises over about ±1.12 boxes as a smoothstep does.
@@ -586,9 +602,10 @@ void main() {
       float sw = i == 0 ? uSeen.x : (i == 1 ? uSeen.y : uSeen.z);
       float ahead = look * (0.4 + 0.3 * float(i));
       vec2 at = rimAt + dir * ahead;
-      seen += (around(at, mirrorShape.z) * 0.4 + around(at + across, mirrorShape.z) * 0.3 + around(at - across, mirrorShape.z) * 0.3) * sw;
+      float k = float(i) * 3.0;
+      seen += (around(at, mirrorShape.z, k) * 0.4 + around(at + across, mirrorShape.z, k + 1.0) * 0.3 + around(at - across, mirrorShape.z, k + 2.0) * 0.3) * sw;
       vec2 below = rimAt - dir * min(ahead, inside);
-      under += (around(below, mirrorShape.z) * 0.4 + around(below + across, mirrorShape.z) * 0.3 + around(below - across, mirrorShape.z) * 0.3) * sw;
+      under += (around(below, mirrorShape.z, k) * 0.4 + around(below + across, mirrorShape.z, k + 1.0) * 0.3 + around(below - across, mirrorShape.z, k + 2.0) * 0.3) * sw;
     }
   } else {
     seen = uSurface;

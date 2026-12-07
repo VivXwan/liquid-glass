@@ -99,7 +99,9 @@ class DemoApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFFAFAFA),
         useMaterial3: true,
       ),
-      home: _capture.isEmpty ? scene : _Capture(child: scene),
+      home: scene,
+      // Around the navigator, so what opens in its overlay (a popup) is captured too.
+      builder: _capture.isEmpty ? null : (context, child) => _Capture(child: child!),
     );
   }
 }
