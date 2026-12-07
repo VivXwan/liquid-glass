@@ -537,6 +537,8 @@ class _SearchSceneState extends State<SearchScene> {
                 limit: 3,
                 layers: layers,
                 onAction: (item, layer) => setState(() => _opened = item.label),
+                // ARRIVE (captures): the field arrives as the scene opens.
+                arrive: const bool.fromEnvironment('ARRIVE'),
               ),
             ),
           ),

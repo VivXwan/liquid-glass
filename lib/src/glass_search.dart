@@ -68,6 +68,12 @@ abstract final class GlassSearchMotion {
   static const quickRow = Duration(milliseconds: 250);
   static const quickRowBack = Duration(milliseconds: 200);
   static const iconFrom = 0.7, iconTo = 0.99, iconScale = 0.4, iconBlur = 7.0;
+
+  /// With [GlassSearch.arrive]: the field comes in over this long, from this much larger, out
+  /// of a blur this deep, on this curve (glass-search.tsx ARRIVE_CSS).
+  static const arrive = Duration(milliseconds: 149);
+  static const arriveScale = 1.1, arriveBlur = 4.0;
+  static const arriveCurve = Cubic(0.2, 0.9, 0.3, 1.12);
 }
 
 /// The field's own glass (glass-search.tsx OPTICS): Button's glass with a frosted face taking a
@@ -119,6 +125,7 @@ class GlassSearch extends StatefulWidget {
     this.optics,
     this.tempo,
     this.focusNode,
+    this.arrive = false,
   });
 
   final List<GlassSearchLayer> layers;
@@ -144,6 +151,10 @@ class GlassSearch extends StatefulWidget {
   final GlassOptics? optics;
   final GlassTempo? tempo;
   final FocusNode? focusNode;
+
+  /// Play the field's arrival as it is built: out of a blur, a little large, in 149 ms (only a
+  /// fade under reduced motion). For a field that is summoned, in a dialog or on a shortcut.
+  final bool arrive;
 
   @override
   State<GlassSearch> createState() => _GlassSearchState();
@@ -704,7 +715,7 @@ class _GlassSearchState extends State<GlassSearch> with SingleTickerProviderStat
       });
     }
     final up = _portal.isShowing;
-    return CompositedTransformTarget(
+    final built = CompositedTransformTarget(
       link: _link,
       child: OverlayPortal(
         controller: _portal,
@@ -720,7 +731,59 @@ class _GlassSearchState extends State<GlassSearch> with SingleTickerProviderStat
         child: SizedBox(width: widget.width, height: _h, child: up ? null : OverflowBox(alignment: Alignment.topCenter, maxHeight: double.infinity, child: glass)),
       ),
     );
+    return widget.arrive ? _Arrive(child: built) : built;
   }
+}
+
+/// The field's arrival, once, as it is built: from transparent, 1.1× and blurred 4 px to itself,
+/// on a curve that overshoots a little; under reduced motion only a 150 ms fade.
+class _Arrive extends StatefulWidget {
+  const _Arrive({required this.child});
+  final Widget child;
+
+  @override
+  State<_Arrive> createState() => _ArriveState();
+}
+
+class _ArriveState extends State<_Arrive> with SingleTickerProviderStateMixin {
+  late final AnimationController _t = AnimationController(vsync: this);
+  bool? _still;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_still != null) return;
+    _still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _t.duration = _still! ? const Duration(milliseconds: 150) : GlassSearchMotion.arrive;
+    _t.forward();
+  }
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _t,
+        child: widget.child,
+        builder: (context, child) {
+          if (_t.isCompleted) return child!;
+          final t = _t.value;
+          if (_still!) return Opacity(opacity: Curves.easeOut.transform(t), child: child);
+          // CSS keyframes ease every property on the one curve, overshoot and all; the opacity
+          // is held within 0–1.
+          final k = GlassSearchMotion.arriveCurve.transform(t);
+          final blur = GlassSearchMotion.arriveBlur * (1 - k);
+          Widget c = child!;
+          if (blur > 0.05) c = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur), child: c);
+          return Opacity(
+            opacity: k.clamp(0.0, 1.0),
+            child: Transform.scale(scale: GlassSearchMotion.arriveScale + (1 - GlassSearchMotion.arriveScale) * k, child: c),
+          );
+        },
+      );
 }
 
 /// A layer's chip: a 28 px pill of the text colour at 10%, its icon and name.

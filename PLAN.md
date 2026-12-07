@@ -496,8 +496,13 @@ Each step names its source in the original (`src/components/liquid-glass/`).
 ### Left over from earlier steps
 Found going back over parts D to F against the original; each done as a step of its own.
 
-- L1. **Search arrives** (`glass-search.tsx` `arrive`): the field comes in out of a blur, a little large,
+- L1. ✅ **Search arrives** (`glass-search.tsx` `arrive`): the field comes in out of a blur, a little large,
   over 149 ms.
+  *Done: `GlassSearch(arrive: true)` plays it once as the field is built: opacity 0 → 1, scale
+  1.1 → 1 and a 4 px blur → none, all on the site's `cubic-bezier(.2,.9,.3,1.12)` (so it dips a
+  touch under its size and settles); under reduced motion only a 150 ms fade. The blur takes the
+  glass with it, as CSS `filter` does, and the glass still bends the page under it (checked frozen
+  at 15% and 40%). Gallery: "Summon the search" builds the field anew; ARRIVE for captures.*
 - L2. **Search's long placeholder** scrolls across as a marquee when it is wider than the field.
 - L3. **Popup pull while shut** (`glass-popup.tsx`): dragging on the control leans it towards the finger
   before it opens.

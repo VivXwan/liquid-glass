@@ -130,4 +130,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(seen, ['apps:gita']);
   });
+
+  Widget arriving({bool still = false}) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: still),
+          child: Scaffold(
+            body: GlassScope(
+              surface: const Color(0xFFECECEE),
+              child: Center(child: GlassSearch(label: 'Search', placeholder: 'Search', width: 448, layers: _layers, arrive: true)),
+            ),
+          ),
+        ),
+      );
+
+  Rect fieldRect(WidgetTester tester) => tester.getRect(find.byType(GlassLayer).first);
+  double opacityOf(WidgetTester tester) =>
+      tester.widgetList<Opacity>(find.ancestor(of: find.byType(GlassLayer).first, matching: find.byType(Opacity))).fold(1.0, (o, w) => o * w.opacity);
+
+  testWidgets('arrive: the field comes in out of a blur, a little large, in 149 ms', (tester) async {
+    await tester.pumpWidget(arriving());
+    // As it is built: unseen, 10% larger and blurred.
+    expect(opacityOf(tester), 0);
+    expect(fieldRect(tester).width, closeTo(448 * 1.1, 0.5));
+    expect(find.ancestor(of: find.byType(GlassLayer).first, matching: find.byType(ImageFiltered)), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 60));
+    final mid = fieldRect(tester).width;
+    expect(mid, lessThan(448 * 1.1));
+    expect(opacityOf(tester), greaterThan(0.5));
+    // The curve overshoots: a moment it is a touch smaller than itself, then settles.
+    var under = false;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      if (fieldRect(tester).width < 447.5) under = true;
+    }
+    expect(under, isTrue);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(fieldRect(tester).width, 448);
+    expect(find.ancestor(of: find.byType(GlassLayer).first, matching: find.byType(ImageFiltered)), findsNothing);
+    expect(opacityOf(tester), 1);
+    expect(GlassSearchMotion.arrive, const Duration(milliseconds: 149));
+  });
+
+  testWidgets('arrive under reduced motion: only a fade', (tester) async {
+    await tester.pumpWidget(arriving(still: true));
+    expect(fieldRect(tester).width, 448);
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(opacityOf(tester), inExclusiveRange(0.3, 1));
+    expect(fieldRect(tester).width, 448);
+    expect(find.ancestor(of: find.byType(GlassLayer).first, matching: find.byType(ImageFiltered)), findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(opacityOf(tester), 1);
+  });
 }

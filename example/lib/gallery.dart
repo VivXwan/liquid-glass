@@ -161,6 +161,9 @@ class _ComponentsState extends State<_Components> {
   String _reminder = 'Remind me';
   String _board = 'Spring launch';
 
+  /// How often the search has been summoned: each time it is built anew and arrives.
+  int _arrivals = 0;
+
   Color get _muted => const Color(0xFF737373);
 
   @override
@@ -585,13 +588,17 @@ class _ComponentsState extends State<_Components> {
               ),
               LayoutBuilder(
                 builder: (context, box) => GlassSearch(
+                  key: ValueKey(_arrivals),
                   label: 'Search',
                   placeholder: 'Search',
                   width: math.min(448, box.maxWidth),
                   limit: 3,
                   layers: SearchScene.layers,
+                  arrive: _arrivals > 0,
                 ),
               ),
+              // As a field summoned on a shortcut would: built anew, it arrives.
+              GlassButton(onPressed: () => setState(() => _arrivals++), child: const Text('Summon the search')),
             ]),
             _section('Page ripple', 'Press the page: it leans in towards you, lets go, and a ripple runs out.', [
               LayoutBuilder(builder: (context, box) => ClipRect(child: GlassPageRipple(child: RippleScene.page(width: math.min(720, box.maxWidth), height: 420)))),
