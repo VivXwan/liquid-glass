@@ -509,8 +509,15 @@ Found going back over parts D to F against the original; each done as a step of 
   faded out over 14 px at both ends (the site's FLOW_MASK); under reduced motion it stays still,
   still faded. Its clock runs only while it flows. LONG in the search scene for captures (light and
   dark checked).*
-- L3. **Popup pull while shut** (`glass-popup.tsx`): dragging on the control leans it towards the finger
+- L3. ✅ **Popup pull while shut** (`glass-popup.tsx`): dragging on the control leans it towards the finger
   before it opens.
+  *Done: the pull (PULL) is now its own engine piece, `GlassPull` (engine/pull.dart), shared by
+  GlassLayer (unchanged: its pull tests pass as before) and the popup. Shut, a held press pulls
+  the control: its glass moves and stretches along the pull, thinning across, its label with it,
+  and its canvas leaves room for the longer side; it stays pressed outside it while held. It opens
+  when let go on it, wherever the pull has it; let go away, nothing opens and it swings back like
+  gel. Open, the pull lets go (`triggerView.pull = shut`); none under reduced motion. Select,
+  Dropdown Menu, Popover and Menu all get it.*
 - L4. **Popup morph bloom**: the content takes a white bloom under the morph's light, not only a brightening.
 - L5. **Sweep `pullPage`**: a slide's pull leans the page in before its sweep.
 - L6. **Sweep's lean cut**: the lean is cut to the old page as the sweep crosses it.

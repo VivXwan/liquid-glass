@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'engine/constants.dart';
 import 'engine/glass_lens.dart';
 import 'engine/glass_program.dart';
+import 'engine/pull.dart';
 import 'engine/render_glass.dart';
 import 'engine/spring.dart';
 import 'glass_scope.dart';
@@ -396,6 +397,10 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
   double _waited = 0, _lingered = 0;
   bool _landed = false;
   final _swPress = Spring(), _swX = Spring(), _swY = Spring(), _swScale = Spring(1);
+
+  /// Shut, the control is a button: a pointer that holds it pulls it after itself (PULL), and
+  /// the surface opens from wherever the pull has it.
+  final _pull = GlassPull();
   final _glow = Spring(), _glowSpread = Spring();
   Offset _glowAt = Offset.zero;
   double _glowHold = 0, _glowLevel = 0, _glowSmall = 0;
@@ -529,7 +534,7 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
     final snap = _reduced || (open != _wasOpen && widget.controller._byKey);
     _wasOpen = open;
     final morphing = _advance(dt, snap);
-    final swelling = _stepSwell(dt, snap);
+    final swelling = _stepSwell(dt, snap) | _stepPull(dt, snap);
     final shining = _stepShine(dt, snap);
     final pointerTarget = _scope?.pointer.value != null ? 1.0 : 0.0;
     _pointerMix = _reduced ? pointerTarget : _pointerMix + (pointerTarget - _pointerMix) * math.min(1, dt * 6);
@@ -629,6 +634,24 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
     final d = _swScale.step(target, Springs.press, dt);
     final e = _stepGlow(dt);
     return a || b || c || d || e || greeting;
+  }
+
+  /// Where the control rests on screen (its centre, without the pull).
+  Offset? _restCentre() {
+    final ro = context.findRenderObject();
+    final size = _size;
+    if (ro is! RenderBox || !ro.attached || size == null) return null;
+    return ro.localToGlobal(size.center(Offset.zero));
+  }
+
+  /// The pull on the shut control (glass-popup.tsx: `triggerView.pull = shut`): open, its glass
+  /// is the surface's, and the pull lets go of it.
+  bool _stepPull(double dt, bool still) {
+    if (still) return _pull.reset();
+    if (_isOpen) _pull.release();
+    final size = _size;
+    if (size == null) return false;
+    return _pull.step(dt, size.width, size.height, _pull.pointer != null ? _restCentre() : null);
   }
 
   // ---------------------------------------------------------------- the list
@@ -914,7 +937,8 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
   _Shape? _measure(double dpr) {
     final size = _size;
     if (size == null || size.width < 2 || size.height < 2) return null;
-    final a = _ref & size;
+    // A pull moves the control (its box comes with it) and stretches its glass.
+    final a = (_ref + _pull.offset) & size;
     final sc = math.max(0.5, double.parse(_swScale.x.toStringAsFixed(4)));
     _glowSmall = _smallness(a.width, a.height);
     final sk = lerp(1, math.min(Swell.pressScale, _maxScale()), _swPress.x.clamp(-0.12, 1.15));
@@ -929,8 +953,8 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
     final body = _Body(
       a.center.dx,
       a.center.dy + dir * (Gooey.triggerSag * hold - Gooey.triggerJolt * rc) + (_morphs ? _way * Morph.throwPx * thrown : 0),
-      (a.width / 2) * sk + grow * _swX.x - 1.5 * hold + 3.2 * rc,
-      (a.height / 2) * sk + grow * _swY.x + hold - 2 * rc,
+      ((a.width / 2) * sk + grow * _swX.x) * _pull.sx - 1.5 * hold + 3.2 * rc,
+      ((a.height / 2) * sk + grow * _swY.x) * _pull.sy + hold - 2 * rc,
     );
     GlassBlob? blob;
     var out = 0.0;
@@ -1155,11 +1179,14 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
     if (s.onPanel || (s.grow != null && s.parted && _panelDrawn)) return null;
     final a = s.a;
     final thrownUp = _morphs ? ((Morph.throwPx.abs() * Morph.kick) / (math.sqrt(math.max(Morph.weight, 0.1)) * math.max(Morph.swingSpeed, 1))).ceil() : 0;
+    // (And for a pull, which makes the control longer one way.)
+    final longX = (math.max(0.0, _pull.sx - 1) * a.width * 0.5).ceilToDouble();
+    final longY = (math.max(0.0, _pull.sy - 1) * a.height * 0.5).ceilToDouble();
     final box = Rect.fromLTWH(
-      (a.left - _triggerPad).floorToDouble(),
-      (a.top - _triggerPad - thrownUp).floorToDouble(),
-      (a.width + 2 * _triggerPad).ceilToDouble() + 1,
-      (a.height * 1.8 + 2 * _triggerPad + thrownUp).ceilToDouble() + 1,
+      (a.left - _triggerPad - longX).floorToDouble(),
+      (a.top - _triggerPad - thrownUp - longY).floorToDouble(),
+      (a.width + 2 * (_triggerPad + longX)).ceilToDouble() + 1,
+      (a.height * 1.8 + 2 * (_triggerPad + longY) + thrownUp).ceilToDouble() + 1,
     );
     final clip = s.c != null && _panelDrawn && !s.parted ? s.seam.inflate(_seamOverlap) : null;
     final lit = s.lit;
@@ -1234,13 +1261,18 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
 
   // ---------------------------------------------------------------- input
 
-  bool _inside(Offset local) => _size != null && (Offset.zero & _size!).contains(local);
+  /// On the control, wherever the pull has it.
+  bool _inside(Offset local) =>
+      _size != null &&
+      Rect.fromCenter(center: _size!.center(_pull.offset), width: _size!.width * _pull.sx, height: _size!.height * _pull.sy).contains(local);
 
   void _onDown(PointerDownEvent e) {
     _keyFocus = false;
     if (!widget.enabled || e.buttons & kPrimaryButton == 0 || _pointer != null || _isOpen) return;
     _pointer = e.pointer;
     _pressed = true;
+    final rest = _restCentre();
+    if (Pull.on && !_reduced && rest != null) _pull.hold(e.pointer, e.position, rest, math.max(_size!.width, _size!.height));
     _locate();
     _light(_ref + e.localPosition);
     _shineAt = _ref + e.localPosition;
@@ -1248,8 +1280,13 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
     _wake();
   }
 
+  void _onMove(PointerMoveEvent e) {
+    if (_pull.move(e.pointer, e.position)) _wake();
+  }
+
   void _onUp(PointerUpEvent e) {
     if (e.pointer != _pointer) return;
+    _pull.release(e.pointer);
     _pointer = null;
     _pressed = false;
     _shineHeld = false;
@@ -1260,6 +1297,7 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
 
   void _onCancel(PointerCancelEvent e) {
     if (e.pointer != _pointer) return;
+    _pull.release(e.pointer);
     _pointer = null;
     _pressed = false;
     _shineHeld = false;
@@ -1326,7 +1364,9 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
     );
     label = _LabelTurn(turn: _labelTurn, tempo: widget.tempo ?? GlassTempo.app.value, child: label);
     if (s != null && drawn) {
-      final m = Matrix4.diagonal3Values(s.sc, s.sc, 1)
+      // The content goes with a pull, stretched as its glass is.
+      final m = Matrix4.translationValues(_pull.offset.dx, _pull.offset.dy, 0)
+        ..multiply(Matrix4.diagonal3Values(s.sc * _pull.sx, s.sc * _pull.sy, 1))
         ..multiply(Matrix4.translationValues(0, s.swayY, 0))
         ..multiply(Matrix4.diagonal3Values(s.swaySx, s.swaySy, 1));
       label = Transform(transform: m, alignment: Alignment.center, child: label);
@@ -1396,12 +1436,14 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
             },
             onExit: (_) {
               _hovered = false;
-              _pressed = false;
+              // A held press keeps it pressed outside it too, pulled after the pointer.
+              if (_pull.pointer == null) _pressed = false;
               _wake();
             },
             child: Listener(
               behavior: HitTestBehavior.opaque,
               onPointerDown: _onDown,
+              onPointerMove: _onMove,
               onPointerUp: _onUp,
               onPointerCancel: _onCancel,
               child: OverlayPortal(

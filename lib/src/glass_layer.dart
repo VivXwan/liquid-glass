@@ -13,6 +13,7 @@ import 'engine/glass_lens.dart';
 import 'engine/glass_neighbours.dart';
 import 'engine/glass_program.dart';
 import 'engine/outer_shadow.dart';
+import 'engine/pull.dart';
 import 'engine/render_glass.dart';
 import 'engine/spring.dart';
 import 'glass_optics.dart';
@@ -255,12 +256,10 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
   // A pull (PULL): how far the glass has come after the pointer that holds it, each way; that
   // pointer; how fast the glass's own place moves while held (px/s, smoothed); and the stretch
   // and offset it has this frame.
-  final _pullX = Spring();
-  final _pullY = Spring();
-  _Hold? _by;
-  double _driftX = 0, _driftY = 0;
-  double _px = 1, _py = 1;
-  Offset _pulled = Offset.zero;
+  final _pull = GlassPull();
+  Offset get _pulled => _pull.offset;
+  double get _px => _pull.sx;
+  double get _py => _pull.sy;
 
   /// A press already taken by the glass innermost under it: the glass around it lets it be.
   static final _claimed = Expando<bool>('GlassLayer.pull');
@@ -380,68 +379,16 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     final press = e.original ?? e;
     if (_claimed[press] == true) return;
     _claimed[press] = true;
-    if (_by != null) return;
+    if (_pull.pointer != null) return;
     final at = _restCentre();
     if (at == null) return;
-    _by = _Hold(e.pointer, e.position, at, math.max(_size.width, _size.height));
-    _driftX = _driftY = 0;
+    _pull.hold(e.pointer, e.position, at, math.max(_size.width, _size.height));
   }
 
   /// Advances the pull; true while it still moves (engine.ts `stepPull`).
   bool _stepPull(double dt, double w, double h) {
-    if (_by != null && !_pulls) _by = null;
-    var sx = 1.0, sy = 1.0;
-    var moving = false;
-    final by = _by;
-    if (by != null || _pullX.x != 0 || _pullY.x != 0 || _pullX.v != 0 || _pullY.v != 0 || _driftX != 0 || _driftY != 0) {
-      w = math.max(w, 1);
-      h = math.max(h, 1);
-      final size = math.max(w, h);
-      final small = size <= Pull.smallUntil;
-      var tx = 0.0, ty = 0.0;
-      if (by != null) {
-        final at = _restCentre() ?? by.last;
-        // Small glass: how far the pointer has gone since the press. Larger: how far past the edge it is.
-        final dx = small ? by.now.dx - by.at.dx - (at.dx - by.rest.dx) : by.now.dx - by.now.dx.clamp(at.dx - w / 2, at.dx + w / 2);
-        final dy = small ? by.now.dy - by.at.dy - (at.dy - by.rest.dy) : by.now.dy - by.now.dy.clamp(at.dy - h / 2, at.dy + h / 2);
-        final limit = small ? Pull.smallReach + Pull.smallReachPerPx * size : math.min(Pull.reachMax, Pull.reach + Pull.reachPerPx * size);
-        tx = rubberBand(dx, limit, Pull.resistance);
-        ty = rubberBand(dy, limit, Pull.resistance);
-        if (dt > 0) {
-          _driftX += ((at.dx - by.last.dx) / dt - _driftX) * math.min(1, dt * Pull.driftIn);
-          _driftY += ((at.dy - by.last.dy) / dt - _driftY) * math.min(1, dt * Pull.driftIn);
-        }
-        by.last = at;
-      } else {
-        _driftX = _driftX.abs() < 1 ? 0 : _driftX * math.exp(-dt * Pull.driftOut);
-        _driftY = _driftY.abs() < 1 ? 0 : _driftY * math.exp(-dt * Pull.driftOut);
-      }
-      final spring = by != null
-          ? SpringSpec(2 * math.pi / (Pull.follow + Pull.followPerPx * by.size), 1)
-          : const SpringSpec(2 * math.pi / Pull.release, 1 - Pull.releaseBounce);
-      final mx = _pullX.step(tx, spring, dt);
-      final my = _pullY.step(ty, spring, dt);
-      final most = small ? Pull.smallStretchMax : Pull.stretchMax;
-      double along(Spring pull, double length, double drift) => math.min(
-        most,
-        Pull.stretch * pull.x.abs() / length + Pull.stretchPerSpeed * pull.v.abs() + Pull.stretchPerDrift * drift.abs(),
-      );
-      final kx = along(_pullX, w, _driftX);
-      final ky = along(_pullY, h, _driftY);
-      sx = (1 + kx) / math.sqrt(1 + ky);
-      sy = (1 + ky) / math.sqrt(1 + kx);
-      moving = by != null || mx || my || _driftX != 0 || _driftY != 0;
-    }
-    final on = _pullX.x.abs() > 0.01 || _pullY.x.abs() > 0.01;
-    final even = (sx - 1).abs() < 1e-4 && (sy - 1).abs() < 1e-4;
-    final pulled = on ? Offset(_pullX.x, _pullY.x) : Offset.zero;
-    final px = even ? 1.0 : sx, py = even ? 1.0 : sy;
-    // The frame that brings the glass to rest is still drawn.
-    if (pulled != _pulled || px != _px || py != _py) moving = true;
-    _pulled = pulled;
-    _px = px;
-    _py = py;
-    return moving;
+    if (_pull.pointer != null && !_pulls) _pull.release();
+    return _pull.step(dt, w, h, _pull.pointer != null ? _restCentre() : null);
   }
 
   /// Where [at] (from the top-left) lies from the centre, kept inside the glass; the centre for null.
@@ -555,13 +502,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
         b.snap(_drop.x);
       }
       _closing = _drop.x > 0 ? 0 : 1;
-      _by = null;
-      _pullX.snap(0);
-      _pullY.snap(0);
-      _driftX = _driftY = 0;
-      moving |= _pulled != Offset.zero || _px != 1 || _py != 1;
-      _pulled = Offset.zero;
-      _px = _py = 1;
+      moving |= _pull.reset();
     } else {
       moving |= _stepPull(dt, w, h);
       final greeting = _settle > 0;
@@ -755,19 +696,17 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
         },
         // A held pointer is heard wherever it goes, outside the glass too.
         onPointerMove: (e) {
-          if (_by?.id != e.pointer) return;
-          _by!.now = e.position;
-          _wake();
+          if (_pull.move(e.pointer, e.position)) _wake();
         },
         onPointerUp: (e) {
           _pointerDown = false;
-          if (_by?.id == e.pointer) _by = null;
+          _pull.release(e.pointer);
           if (_flashBy == e.pointer) _flashBy = null;
           _wake();
         },
         onPointerCancel: (e) {
           _pointerDown = false;
-          if (_by?.id == e.pointer) _by = null;
+          _pull.release(e.pointer);
           if (_flashBy == e.pointer) _flashBy = null;
           _wake();
         },
@@ -1121,16 +1060,6 @@ const List<ShadowLayer> _shadowSm = [
   (y: 1, blur: 3, spread: 0, color: Color(0x1A000000)),
   (y: 1, blur: 2, spread: -1, color: Color(0x1A000000)),
 ];
-
-/// The pointer that holds a glass to pull it: where it pressed and where it is (on screen), and
-/// where the glass rested then and last frame; the glass's longer side.
-class _Hold {
-  _Hold(this.id, this.at, this.rest, this.size) : now = at, last = rest;
-  final int id;
-  final Offset at, rest;
-  final double size;
-  Offset now, last;
-}
 
 class _GlassLayerScope extends InheritedWidget {
   const _GlassLayerScope({required this.tone, required this.bend, required this.layer, required super.child});

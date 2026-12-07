@@ -66,4 +66,70 @@ void main() {
       expect(_motion(tester).open, 0);
     });
   }
+
+  testWidgets('shut, a held press pulls the control after the pointer; let go on it, it opens', (tester) async {
+    final controller = GlassPopupController();
+    await tester.pumpWidget(_Bare(controller: controller, opening: GlassPopupOpening.stretch, picked: []));
+    final rest = tester.getRect(find.text('Open'));
+    final g = await tester.startGesture(rest.center);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final held = tester.getRect(find.text('Open'));
+    expect(held.center.dx, closeTo(rest.center.dx, 0.5));
+    // Dragged well past its edge: it comes after the pointer, longer that way and thinner across.
+    for (var i = 0; i < 20; i++) {
+      await g.moveBy(const Offset(8, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final pulled = tester.getRect(find.text('Open'));
+    expect(pulled.center.dx, greaterThan(rest.center.dx + 4));
+    expect(pulled.width / held.width, greaterThan(1.01));
+    expect(pulled.height / held.height, lessThan(1));
+    expect(controller.isOpen, isFalse, reason: 'held, it stays shut');
+    // Let go away from it: nothing opens, and it swings back.
+    await g.moveBy(const Offset(200, 0));
+    await tester.pump();
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(controller.isOpen, isFalse);
+    expect(tester.getRect(find.text('Open')), rest);
+
+    // Pulled out and back, let go on it: it opens, from wherever the pull has it.
+    final g2 = await tester.startGesture(rest.center);
+    await tester.pump(const Duration(milliseconds: 16));
+    await g2.moveBy(const Offset(120, 0));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g2.moveBy(const Offset(-70, 0));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g2.up();
+    await tester.pump();
+    expect(controller.isOpen, isTrue);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('Open')).center, rest.center);
+    controller.close();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('under reduced motion a press does not pull it', (tester) async {
+    final controller = GlassPopupController();
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(disableAnimations: true),
+      child: _Bare(controller: controller, opening: GlassPopupOpening.stretch, picked: []),
+    ));
+    final rest = tester.getRect(find.text('Open'));
+    final g = await tester.startGesture(rest.center);
+    await g.moveBy(const Offset(100, 0));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getRect(find.text('Open')).center, rest.center);
+    await g.up();
+    await tester.pumpAndSettle();
+  });
 }
