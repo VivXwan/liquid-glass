@@ -447,7 +447,18 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     ends; a confirmed slide (a medium tap) when the thumb reaches the end. Disabled parts and
     keyboard changes are not felt. The gallery's look menu turns them off. The site has none to
     compare with (the web cannot reach a phone's haptics but on Android Chrome's vibrate).*
-31. **`GlassNavigationBar` and `GlassTabBar`**, built from Tabs and Button Group, for the bottom of an app.
+31. ✅ **`GlassNavigationBar` and `GlassTabBar`**, built from Tabs and Button Group, for the bottom of an app.
+    *Done: both float in a capsule of clear glass (tint 0.6, a 4 px frost so their labels read over
+    a page), their options on `GlassTabs`, which gained `expand` (the options share the width) and
+    `stacked` (the icon over the label). `GlassNavigationBar` has `NavigationBar`'s index and
+    callback, `GlassNavigationDestination`s (a selected icon too), labels or icons only (54 or
+    44 px), and `actions` beside it in a clear `GlassButtonGroup` (a search); it keeps clear of the
+    system's bottom inset, for `Scaffold(extendBody: true)`. `GlassTabBar` is `TabBar`'s
+    counterpart, driven by a `TabController` (its own or the default one) both ways, a
+    `PreferredSizeWidget` for an `AppBar`'s bottom or the foot of an app. Inside, a `GlassScope`
+    gives the glass's colour as the surface the lens sits on. Demo: `SCENE=bars`, the shelves of
+    the Vedas, Upanishads and Gita under a tab bar and the places of the app in a navigation bar,
+    checked on macOS light and dark. No counterpart on the site (its dock demo is a plain nav).*
 32. **Glass across routes.** A glass shape that morphs from one screen into the next, Hero-style, using
     the popup's morph.
 33. **Tuner screen** in the example (after the site's `glass-tuner.tsx`): sliders for every look value,

@@ -90,6 +90,8 @@ class GlassTabs<T> extends StatefulWidget {
     this.optionHeight,
     this.optionPadding,
     this.textStyle,
+    this.expand = false,
+    this.stacked = false,
   });
 
   final List<GlassTabOption<T>> options;
@@ -127,6 +129,14 @@ class GlassTabs<T> extends StatefulWidget {
   final double? optionHeight;
   final double? optionPadding;
   final TextStyle? textStyle;
+
+  /// Fill the width given, the options sharing it evenly (a bar across the screen). Default:
+  /// as wide as the options.
+  final bool expand;
+
+  /// The icon over the label, as on a bar at the bottom of an app (the options then as tall as
+  /// both, with 6 px above and below, unless [optionHeight] says). Default: side by side.
+  final bool stacked;
 
   @override
   State<GlassTabs<T>> createState() => _GlassTabsState<T>();
@@ -695,19 +705,23 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
             data: IconThemeData(color: c, size: size.icon),
             child: DefaultTextStyle.merge(
               style: style.copyWith(color: c),
-              child: Row(
+              child: Flex(
+                direction: widget.stacked ? Axis.vertical : Axis.horizontal,
                 mainAxisSize: MainAxisSize.min,
-                spacing: size.gap,
+                spacing: widget.stacked ? 2 : size.gap,
                 children: [
                   if (o.icon != null) o.icon!,
-                  if (o.label != null && o.label!.isNotEmpty) Text(o.label!, maxLines: 1, softWrap: false),
+                  if (o.label != null && o.label!.isNotEmpty)
+                    Text(o.label!, maxLines: 1, softWrap: false, overflow: widget.expand ? TextOverflow.ellipsis : TextOverflow.clip),
                 ],
               ),
             ),
           );
       return SizedBox(
         key: keyed ? _keys[i] : null,
-        height: widget.optionHeight ?? size.height,
+        // Filling the bar, an option takes its share whole (the stack around it would loosen it).
+        width: widget.expand ? double.infinity : null,
+        height: widget.optionHeight ?? (widget.stacked ? size.icon + 2 + size.lineHeight + 12 : size.height),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: widget.optionPadding ?? size.padX),
           child: Center(
@@ -727,9 +741,11 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
     Widget row(Widget Function(int i) option) => Padding(
           padding: EdgeInsets.all(widget.padding),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
             spacing: widget.gap,
-            children: [for (var i = 0; i < widget.options.length; i++) option(i)],
+            children: [
+              for (var i = 0; i < widget.options.length; i++) widget.expand ? Expanded(child: option(i)) : option(i),
+            ],
           ),
         );
 

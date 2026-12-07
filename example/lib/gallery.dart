@@ -7,6 +7,7 @@ import 'package:liquid_glass_ui/liquid_glass_ui.dart';
 import 'accordion.dart';
 import 'action.dart';
 import 'badge.dart';
+import 'bars.dart';
 import 'card.dart';
 import 'checkbox.dart';
 import 'choice.dart';
@@ -764,6 +765,7 @@ class _Scenes extends StatelessWidget {
     ('Sweep', 'sweep', () => const SweepScene(kind: 'offer')),
     ('Sweep, options', 'sweep', () => const SweepScene(kind: 'options')),
     ('Sweep, a route', 'sweep', () => const SweepScene(kind: 'route')),
+    ('Navigation and tab bars', 'bars', () => const BarsScene()),
   ];
 
   @override
