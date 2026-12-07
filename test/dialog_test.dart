@@ -123,4 +123,26 @@ void main() {
       expect(focusedInside(), isTrue);
     }
   });
+
+  testWidgets('focusFirst false: nothing takes the focus as it opens', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Center(
+          child: TextButton(
+            onPressed: () => showGlassDialog<void>(
+              context: context,
+              focusFirst: false,
+              builder: (_) => const GlassDialog(children: [GlassDialogTitle('Shanti'), GlassDialogFooter(children: [GlassDialogClose(child: Text('Om'))])]),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final c = FocusManager.instance.primaryFocus?.context;
+    final inPane = c != null && find.descendant(of: find.byType(GlassDialog), matching: find.byWidget(c.widget)).evaluate().isNotEmpty;
+    expect(inPane, isFalse);
+  });
 }

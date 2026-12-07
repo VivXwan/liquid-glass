@@ -32,6 +32,10 @@ const _pane = GlassOptics(
 /// nearest [Navigator], so a navigator around a frame keeps the pane and its dim inside the frame
 /// (take the system's insets off it with [MediaQuery.removePadding]). [dimListenable], if given,
 /// says the dim while the dialog is open, in place of [dim], so it can follow a slider.
+///
+/// The focus starts on the pane's first control (a field's text selected), unless one asks for
+/// it with `autofocus`; [focusFirst] `false` leaves it where it was (`initialFocus="none"`, as the
+/// tuner's inline dialog has it).
 Future<T?> showGlassDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -39,6 +43,7 @@ Future<T?> showGlassDialog<T>({
   double dim = 0.3,
   ValueListenable<double>? dimListenable,
   bool useRootNavigator = true,
+  bool focusFirst = true,
   String? barrierLabel,
 }) {
   return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
@@ -47,6 +52,7 @@ Future<T?> showGlassDialog<T>({
       alert: alert,
       dim: dim.clamp(0.0, 1.0),
       dimListenable: dimListenable,
+      focusFirst: focusFirst,
       barrierLabel: barrierLabel ?? MaterialLocalizations.of(context).modalBarrierDismissLabel,
       capturedThemes: InheritedTheme.capture(from: context, to: Navigator.of(context, rootNavigator: useRootNavigator).context),
     ),
@@ -75,6 +81,7 @@ class _GlassDialogRoute<T> extends PopupRoute<T> {
     required this.alert,
     required this.dim,
     this.dimListenable,
+    this.focusFirst = true,
     required this.barrierLabel,
     required this.capturedThemes,
   });
@@ -83,6 +90,7 @@ class _GlassDialogRoute<T> extends PopupRoute<T> {
   final bool alert;
   final double dim;
   final ValueListenable<double>? dimListenable;
+  final bool focusFirst;
   final CapturedThemes capturedThemes;
   final _pane = GlobalKey(debugLabel: 'GlassDialog pane');
 
@@ -117,7 +125,7 @@ class _GlassDialogRoute<T> extends PopupRoute<T> {
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: _PaneKey(paneKey: _pane, child: _FirstFocus(child: Builder(builder: builder))),
+              child: _PaneKey(paneKey: _pane, child: _FirstFocus(enabled: focusFirst, child: Builder(builder: builder))),
             ),
           ),
         ),
@@ -225,7 +233,8 @@ class _RenderDim extends RenderProxyBox {
 
 /// The first control of the pane takes the focus as it opens, unless one asked for it.
 class _FirstFocus extends StatefulWidget {
-  const _FirstFocus({required this.child});
+  const _FirstFocus({required this.enabled, required this.child});
+  final bool enabled;
   final Widget child;
   @override
   State<_FirstFocus> createState() => _FirstFocusState();
@@ -235,6 +244,7 @@ class _FirstFocusState extends State<_FirstFocus> {
   @override
   void initState() {
     super.initState();
+    if (!widget.enabled) return;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final scope = FocusScope.of(context);

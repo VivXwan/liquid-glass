@@ -493,6 +493,23 @@ Each step names its source in the original (`src/components/liquid-glass/`).
     keeping of the tuning across reloads (localStorage). Along the way: a button's label wider
     than the button is cut short and a checkbox's long label wraps, instead of overflowing.*
 
+### Left over from earlier steps
+Found going back over parts D to F against the original; each done as a step of its own.
+
+- L1. **Search arrives** (`glass-search.tsx` `arrive`): the field comes in out of a blur, a little large,
+  over 149 ms.
+- L2. **Search's long placeholder** scrolls across as a marquee when it is wider than the field.
+- L3. **Popup pull while shut** (`glass-popup.tsx`): dragging on the control leans it towards the finger
+  before it opens.
+- L4. **Popup morph bloom**: the content takes a white bloom under the morph's light, not only a brightening.
+- L5. **Sweep `pullPage`**: a slide's pull leans the page in before its sweep.
+- L6. **Sweep's lean cut**: the lean is cut to the old page as the sweep crosses it.
+- L7. **Rim reflection of later glass**: a rim also mirrors glass painted after it.
+- L8. **Tuner keeps its tuning** across launches (the site's localStorage).
+- L9. ✅ **Dialog `initialFocus="none"`** for the tuner's inline dialog.
+  *Done: `showGlassDialog(focusFirst: false)` leaves the focus where it was (the default still puts
+  it on the pane's first control); the tuner's dialog uses it, as the site's does.*
+
 ### Part G: performance, then release
 
 34. **Performance pass.** Fewer backdrop reads in the rim reflection (72 per rim pixel today),

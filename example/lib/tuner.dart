@@ -1180,8 +1180,9 @@ class _DialogStageState extends State<_DialogStage> {
     showGlassDialog<void>(
       context: context,
       useRootNavigator: false,
-      // As the site's: a press outside does not close it, only its buttons or Escape.
+      // As the site's: nothing takes the focus as it opens (initialFocus="none"), and a press outside does not close it, only its buttons or Escape.
       alert: true,
+      focusFirst: false,
       dimListenable: widget.dim,
       builder: (context) => ValueListenableBuilder(
         valueListenable: widget.look,
