@@ -7,6 +7,7 @@ import 'glass_dropdown_menu.dart';
 import 'glass_optics.dart';
 import 'glass_popup.dart';
 import 'glass_tempo.dart';
+import 'glass_painted.dart';
 
 /// An action in a [GlassMenu]: [GlassDropdownMenuItem] (an icon, a label, a [GlassMenuShortcut]
 /// as its `trailing`; destructive in red).
@@ -395,8 +396,12 @@ class _GlassMenuSubState extends State<GlassMenuSub> with SingleTickerProviderSt
       scope?.onItem(_index, _focus);
     }
     _scope = scope;
-    // The menu is going: so is this.
-    if ((scope?.out ?? 1) < 1 && _portal.isShowing) _shut(at: true);
+    // The menu is going: so is this, after the frame (an overlay cannot be hidden while building).
+    if ((scope?.out ?? 1) < 1 && _portal.isShowing) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _shut(at: true);
+      });
+    }
   }
 
   @override
@@ -455,8 +460,8 @@ class _GlassMenuSubState extends State<GlassMenuSub> with SingleTickerProviderSt
   void _shut({bool at = false}) {
     if (!_portal.isShowing) return;
     if (at || (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
-      _show.value = 0;
-      _portal.hide();
+      _show.value = 0; // dismissed: its status listener hides the portal
+      if (_portal.isShowing) _portal.hide();
     } else {
       _show.reverse();
     }
@@ -623,7 +628,7 @@ class _GlassMenuSubState extends State<GlassMenuSub> with SingleTickerProviderSt
               onTap: widget.enabled ? _openSub : null,
               child: CompositedTransformTarget(
                 link: _link,
-                child: OverlayPortal(controller: _portal, overlayChildBuilder: _card, child: row),
+                child: OverlayPortal(controller: _portal, overlayChildBuilder: (context) => GlassLive(child: _card(context)), child: row),
               ),
             ),
           ),

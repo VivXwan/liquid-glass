@@ -7,8 +7,14 @@ import 'package:flutter/widgets.dart';
 ///
 /// It is for glass that does not lie over other glass, nor over anything painted after the first
 /// glass of the group: a list of cards over a page, the items of a bar. Each glass sees the page
-/// as it was when the first was drawn, so glass over glass would not see the glass beneath it,
-/// and text painted between two glass would be missing from the later one's picture.
+/// as it was when the first was drawn, so text painted between two glass would be missing from
+/// the later one's picture.
+///
+/// Only glass that can share does: a [GlassLayer] (cards, buttons) without a frost pass of its own,
+/// not glass drawn over content of its own (a badge's running text, the tabs' travelling lens).
+/// What sits on a glass lies over that glass and must see it, so it cannot share the page's
+/// picture: every [GlassLayer] makes its content a group of its own, whose picture is taken with
+/// that glass in it. The buttons and fields of a card share one read between them.
 ///
 /// ```dart
 /// GlassBackdropGroup(

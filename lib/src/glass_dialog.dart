@@ -8,6 +8,7 @@ import 'glass_card.dart';
 import 'glass_optics.dart';
 import 'glass_popup.dart';
 import 'glass_scope.dart';
+import 'glass_painted.dart';
 
 /// The pane's glass (glass-dialog.tsx PANE): the surface glass of everything that opens over
 /// the page, a 0.3 px line at its edge, black at 8% on light glass and white at 79% on dark.
@@ -281,7 +282,10 @@ class GlassDialog extends StatelessWidget {
   static const List<ShadowLayer> shadow = [(y: 28, blur: 70, spread: 0, color: Color(0x29000000))];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GlassLive(child: _live(context));
+
+  // Floats over the page's content: it reads what is under it, in a GlassPaintedBackground too.
+  Widget _live(BuildContext context) {
     final dark = ThemeData.estimateBrightnessForColor(GlassScope.surfaceOf(context)) == Brightness.dark;
     final ink = dark ? Colors.white : const Color(0xFF171717);
     final parts = <Widget>[];

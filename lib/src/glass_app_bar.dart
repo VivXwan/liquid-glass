@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'engine/spring.dart';
 import 'glass_button.dart';
 import 'glass_scope.dart';
+import 'glass_painted.dart';
 
 /// The bar at the top of a scrolling page, as iOS 26 draws it: a large [title] over the page
 /// that folds into a small one in the bar as the page scrolls on, and round buttons of glass
@@ -57,7 +58,10 @@ class GlassSliverAppBar extends StatelessWidget {
   static const largeTitleHeight = 52.0;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GlassLive(child: _live(context));
+
+  // Floats over the page's content: it reads what is under it, in a GlassPaintedBackground too.
+  Widget _live(BuildContext context) {
     final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     final lead = leading ??
         (automaticallyImplyLeading && canPop

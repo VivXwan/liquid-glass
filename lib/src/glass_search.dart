@@ -13,6 +13,7 @@ import 'glass_layer.dart';
 import 'glass_optics.dart';
 import 'glass_scope.dart';
 import 'glass_tempo.dart';
+import 'glass_painted.dart';
 
 /// One result of a [GlassSearchLayer].
 class GlassSearchItem {
@@ -721,7 +722,7 @@ class _GlassSearchState extends State<GlassSearch> with SingleTickerProviderStat
       link: _link,
       child: OverlayPortal(
         controller: _portal,
-        overlayChildBuilder: (context) => Stack(
+        overlayChildBuilder: (context) => GlassLive(child: Stack(
           children: [
             Positioned(
               left: 0,
@@ -729,7 +730,7 @@ class _GlassSearchState extends State<GlassSearch> with SingleTickerProviderStat
               child: CompositedTransformFollower(link: _link, showWhenUnlinked: false, child: glass),
             ),
           ],
-        ),
+        )),
         child: SizedBox(width: widget.width, height: _h, child: up ? null : OverflowBox(alignment: Alignment.topCenter, maxHeight: double.infinity, child: glass)),
       ),
     );

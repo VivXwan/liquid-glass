@@ -16,6 +16,7 @@ import 'glass_optics.dart';
 import 'glass_page_ripple.dart';
 import 'glass_popup.dart' show GlassSurfaceGlass;
 import 'glass_scope.dart';
+import 'glass_painted.dart';
 
 /// What a toast says it is: its icon, and how it is announced (an error at once).
 enum GlassToastType { plain, success, info, warning, error, loading }
@@ -419,6 +420,17 @@ class _GlassToasterState extends State<GlassToaster> with SingleTickerProviderSt
     super.initState();
     _toasts.addListener(_sync);
     _life;
+  }
+
+  // Toasts sent before the toaster was built arrive once it can read the page (motion settings
+  // and size), which initState is too early for.
+  bool _caughtUp = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_caughtUp) return;
+    _caughtUp = true;
     _sync();
   }
 
@@ -730,7 +742,10 @@ class _GlassToasterState extends State<GlassToaster> with SingleTickerProviderSt
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GlassLive(child: _live(context));
+
+  // Floats over the page's content: it reads what is under it, in a GlassPaintedBackground too.
+  Widget _live(BuildContext context) {
     final media = MediaQuery.of(context);
     final padding = media.padding;
     final screen = media.size;

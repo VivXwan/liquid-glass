@@ -57,6 +57,15 @@ void main() {
     await mouse.removePointer();
   });
 
+  testWidgets('at speed 0 the text stands still and the badge asks for no frames', (tester) async {
+    await tester.pumpWidget(_app(_card(speed: 0)));
+    await tester.pump();
+    final start = _offset(tester);
+    await _run(tester, 500);
+    expect(_offset(tester), start);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
   testWidgets('under reduced motion the text stands still', (tester) async {
     await tester.pumpWidget(_app(_card(), still: true));
     final start = _offset(tester);

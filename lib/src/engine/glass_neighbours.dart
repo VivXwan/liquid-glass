@@ -65,8 +65,13 @@ class GlassNeighbours {
     final later = <({_Placed b, double gap})>[];
     // How far past its canvas the rim looks, on screen.
     final reach = lens.mirrorReach * at.g;
+    // Glass painted from a picture of the page (GlassPaintedBackground) is drawn into an image and
+    // kept while its look holds: it heeds only glass painted as it is, which moves with it. Live
+    // glass (a bar over the page) is not in its picture, and moves against it on every scroll.
+    final painted = a.picture != null;
     for (final glass in _members) {
       if (identical(glass, a) || !glass.inScene) continue;
+      if (painted && glass.picture == null) continue;
       final b = _place(glass);
       if (b == null) continue;
       final gap = math.max((b.x - at.x).abs() - at.hx - b.hx, (b.y - at.y).abs() - at.hy - b.hy);

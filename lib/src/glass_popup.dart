@@ -16,6 +16,7 @@ import 'engine/spring.dart';
 import 'glass_scope.dart';
 import 'glass_swap.dart';
 import 'glass_tempo.dart';
+import 'glass_painted.dart';
 
 /// How a popup's surface comes out of its control (glass-popup.tsx `GlassPopupOpening`).
 enum GlassPopupOpening {
@@ -641,10 +642,8 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
 
   /// Where the control rests on screen (its centre, without the pull).
   Offset? _restCentre() {
-    final ro = context.findRenderObject();
     final size = _size;
-    if (ro is! RenderBox || !ro.attached || size == null) return null;
-    return ro.localToGlobal(size.center(Offset.zero));
+    return size == null ? null : glassOnScreen(context.findRenderObject(), size.center(Offset.zero));
   }
 
   /// The pull on the shut control (glass-popup.tsx: `triggerView.pull = shut`): open, its glass
@@ -1114,13 +1113,7 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
     final unit = (s.a.height * s.sc) / designHeight;
     final pageL = luminanceOf(_surface);
     final shineAt = _shineAt;
-    var aim = -math.pi / 2;
-    final pointer = _scope?.pointer.value;
-    final ro = context.findRenderObject();
-    if (pointer != null && ro is RenderBox && ro.attached && ro.hasSize) {
-      final d = pointer - ro.localToGlobal(ro.size.center(Offset.zero));
-      if (d.distance > 0.5) aim = (math.atan2(d.dy, d.dx) * (360 / math.pi)).roundToDouble() * math.pi / 360;
-    }
+    final aim = glassLightAim(_scope?.pointer.value, context.findRenderObject());
     return GlassLens(
       width: box.width,
       height: box.height,
@@ -1451,7 +1444,7 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
               onPointerCancel: _onCancel,
               child: OverlayPortal(
                 controller: _portal,
-                overlayChildBuilder: (context) => _overlay(context, program, ink),
+                overlayChildBuilder: (context) => GlassLive(child: _overlay(context, program, ink)),
                 child: CompositedTransformTarget(link: _link, child: control),
               ),
             ),

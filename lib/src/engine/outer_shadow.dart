@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'render_glass.dart' show GlassStats;
+
 /// One CSS `box-shadow` layer: its y offset, blur and spread (px) and colour.
 typedef ShadowLayer = ({double y, double blur, double spread, Color color});
 
@@ -15,6 +17,7 @@ class OuterShadow extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (!GlassStats.drawShadows) return;
     final box = radius.resolve(direction).toRRect(Offset.zero & size);
     final reach = layers.fold(0.0, (m, l) => math.max(m, l.y.abs() + l.blur * 1.5 + l.spread.abs()));
     canvas.save();

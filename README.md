@@ -58,7 +58,7 @@ MaterialApp(builder: (context, child) => GlassToaster(child: child!))
 | `GlassSwitch` | A switch whose knob swells into a lens as it crosses. |
 | `GlassCheckbox` | A checkbox with a cap of glass over the box. |
 | `GlassSlider` | A small pill at rest that opens into a lens while dragged. |
-| `GlassTabs<T>` | A segmented choice: the selection is a lens that slides and can be dragged across. |
+| `GlassTabs<T>` | A segmented choice: the selection is a lens that slides and can be dragged across. Side by side, or one under another (`direction: Axis.vertical`). |
 | `GlassBadge` | A small pill whose text flows through the glass. |
 | `GlassTextField` | A text field of glass (label, hint, prefix, suffix, error; one line or many) with a ring when focused. |
 
@@ -137,12 +137,14 @@ These widgets are not in the original.
 |---|---|
 | `GlassNavigationBar` | The bottom bar: places in a capsule of glass with the shown one on a sliding lens, and actions beside it. With `minimized`, or under a `GlassScrollMinimize`, it folds into a round pill of the shown place as the page scrolls down, and opens again as it scrolls back. |
 | `GlassTabBar` | A tab bar of glass for an `AppBar`, following its `TabController` both ways. |
+| `GlassDock` | Navigation floating in a capsule of glass at an edge of the window: a column at the side of a wide window, a row at the foot of a narrow one. Its handle drags it along its edge or across to the other, and tucks it into a tab at the edge (`GlassDockItem`, `GlassDockAction`, `GlassDockController`). |
 | `GlassSliverAppBar` | A large title that folds into the bar as the page scrolls. Round glass back and action buttons. The page under the bar is softened once it scrolls under. |
 | `showGlassSheet` | A bottom sheet of glass with detents and a grabber, grown out of the control that opened it. |
 | `GlassContextMenu` | Long-press or right-click: the widget lifts over a blurred, dimmed page, and a glass menu opens beside it. |
 | `GlassRefreshIndicator` | Pull to refresh with a drop of glass. It hangs from the top on a neck, lets go, turns while the work runs, then melts back. |
 | `GlassShape` | Clear glass of a rounded shape you give it, with a second body melted into it. |
 | `GlassVibrantText` | Text inked per pixel from what lies behind it: dark over light, light over dark. |
+| `GlassPaintedBackground` | The page's glass drawn from a still picture of its background, and baked into an image while it holds still: see [Performance](#performance). `GlassLive` marks what floats over content and reads the screen live. |
 | `GlassHaptic` | A light tap of the phone on presses, toggles, snaps and a confirmed slide. Off with `GlassTheme(haptics: false)`. |
 
 ```dart
@@ -237,12 +239,69 @@ Without the shader the glass does not swell or stretch, but the controls work th
 
 ## Performance
 
-- Each glass is a backdrop filter running the shader over its own bounds. Glass that hasn't
-  changed reuses its last filter.
-- On a 120 Hz Android phone the example's gallery was not limited by the GPU. `low` and `adaptive`
-  quality are for phones where it is.
-- Building with `--dart-define=GLASS_STATS=true` counts the glass's own CPU cost per frame in
-  `GlassStats`.
+Each glass that reads the screen live is a backdrop filter running the shader over its own
+bounds. On a phone the shader's cost follows the area of glass on screen, so a page covered in
+live glass will not keep 120 Hz. Glass that hasn't changed reuses its last filter.
+
+### Making an app fast
+
+The kit can't tell which background is still or which glass floats, so an app says so:
+
+1. Wrap each page in `GlassPaintedBackground`, with the page's still background (its colour,
+   gradients, soft glows) as `background:` and everything else as `child:`.
+2. Wrap your own floating glass (a custom top bar, a drawer, an overlay) in `GlassLive`. The kit's
+   own floating widgets need nothing.
+3. Check with `GlassStats.backdropsUnder` (below): the live passes should be the floating glass
+   only.
+
+Without these steps every glass reads the screen live, as before. On the test phone (Motorola
+Signature, 120 Hz), an app's busiest page took 47–55 ms a frame with every glass live. Painted
+and baked, it took 2–6 ms while still.
+
+### Glass over a still page: `GlassPaintedBackground`
+
+As Apple does, keep live glass for what floats over content (bars, docks, menus, dialogs), and
+put the page's own glass (cards, fields, buttons on it) over a still background:
+
+```dart
+GlassPaintedBackground(
+  background: const ColoredBox(color: Color(0xFF101014)), // colour, gradients, soft glows
+  child: Scaffold(
+    backgroundColor: Colors.transparent,
+    body: ListView(children: cards),
+  ),
+)
+```
+
+- The background is captured as a picture whenever it repaints. Glass under it is drawn from that
+  picture, with no backdrop pass.
+- Glass that holds still is drawn once into an image (baked). After that, a scroll draws only
+  the image. While its look changes (a press, a slide) it runs the shader. When it comes to rest
+  more than 160 px from where it was baked, it is baked again there, one glass a frame, and only
+  glass on screen. It is always baked at full quality.
+- Painted glass shows the background only. It doesn't show content scrolling beneath it, or glass
+  beneath it: a button on a card shows the page, not the card.
+- The kit's floating widgets read the screen live by themselves: app bars, navigation and tab
+  bars, the dock, dialogs, toasts, menus, popups and search. Wrap anything else that floats over
+  content in `GlassLive(child: …)`.
+- `enabled: false` turns it off, so every glass reads the screen live again.
+- In a scrolling page, a finger that lands on glass doesn't light it straight away, as on iOS.
+  A tap lights as the finger lifts, a press held still for 100 ms lights then, and a scroll lights
+  nothing. With a mouse, or outside a scrolling page, a press lights as it lands.
+
+### Measuring
+
+- `GlassStats.backdropsUnder(layer, screen: rect)` counts the backdrop passes in a layer tree by
+  kind, the painted glass, how many glass are on screen and how much of the screen they cover.
+  `GlassStats.bakes` counts bakes, and `--dart-define=GLASS_BAKE_LOG=true` prints why each glass
+  is baked.
+- `GlassStats.drawGlass` and `GlassStats.drawShadows` leave the glass or its shadows undrawn, to
+  see what of a frame they cost.
+- Building with `--dart-define=GLASS_STATS=true` counts the glass's own CPU cost per frame.
+- `example/lib/bench.dart` times glass laid out case by case over an animated background. Run it
+  as a profile build: `flutter build macos --profile -t lib/bench.dart`.
+- `low` and `adaptive` quality read less. On the test phone the shader was limited by its
+  arithmetic, not its reads, so they gained little there.
 
 ## Testing your app
 

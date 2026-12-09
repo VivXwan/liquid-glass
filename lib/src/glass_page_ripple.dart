@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import 'engine/render_glass.dart' show glassPassOrigin, glassScreenOf;
+import 'engine/render_glass.dart' show GlassBackdropLayer, glassPassOrigin, glassScreenOf;
 
 /// The page lean and ripple's numbers (glass-gather.ts `GATHER`, from glimm's GlimmScope).
 ///
@@ -498,9 +498,12 @@ class _RenderField extends RenderBox {
   }
 }
 
-class _FieldLayer extends ContainerLayer {
+class _FieldLayer extends ContainerLayer with GlassBackdropLayer {
   _FieldLayer(this.field);
   final _RenderField field;
+
+  @override
+  String get glassKind => 'ripple';
 
   @override
   bool get alwaysNeedsAddToScene => true;

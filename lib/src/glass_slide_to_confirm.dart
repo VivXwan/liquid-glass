@@ -977,20 +977,13 @@ class _GlassSlideToConfirmState extends State<GlassSlideToConfirm> with TickerPr
       top: -padTop,
       width: lens.width,
       height: lens.height,
-      child: IgnorePointer(child: GlassCanvas(program: program, lens: lens)),
+      child: IgnorePointer(child: GlassCanvas(program: program, lens: lens, live: true)),
     );
   }
 
   /// The way the cursor light comes from: the angle the pointer lies at from the thumb, in
   /// half-degree steps.
-  double _aim(double cx) {
-    final pointer = _scope?.pointer.value;
-    final box = context.findRenderObject() as RenderBox?;
-    if (pointer == null || box == null || !box.attached) return -math.pi / 2;
-    final dd = pointer - box.localToGlobal(Offset(cx, _h / 2));
-    if (dd.distance <= 0.5) return -math.pi / 2;
-    return (math.atan2(dd.dy, dd.dx) * (360 / math.pi)).roundToDouble() * math.pi / 360;
-  }
+  double _aim(double cx) => glassLightAim(_scope?.pointer.value, context.findRenderObject(), Offset(cx, _h / 2));
 }
 
 /// The track's bed, 8 px taller than the track on both sides to leave its swell room: a pill

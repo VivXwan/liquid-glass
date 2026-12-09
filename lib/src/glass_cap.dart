@@ -7,7 +7,7 @@ import 'engine/constants.dart';
 import 'engine/control_lens.dart';
 import 'engine/glass_lens.dart' show luminanceOf, rgbOf;
 import 'engine/glass_program.dart' show glassAssumeDrawn;
-import 'engine/render_glass.dart' show GlassStats;
+import 'engine/render_glass.dart' show GlassStats, glassLightAim;
 import 'engine/spring.dart';
 import 'glass_scope.dart';
 
@@ -252,14 +252,7 @@ class _GlassCapState extends State<GlassCap> with SingleTickerProviderStateMixin
     );
   }
 
-  double _aim(Offset centre) {
-    final pointer = _scope?.pointer.value;
-    final b = _key.currentContext?.findRenderObject() as RenderBox?;
-    if (pointer == null || b == null || !b.attached) return -math.pi / 2;
-    final d = pointer - b.localToGlobal(centre);
-    if (d.distance <= 0.5) return -math.pi / 2;
-    return (math.atan2(d.dy, d.dx) * (360 / math.pi)).roundToDouble() * math.pi / 360;
-  }
+  double _aim(Offset centre) => glassLightAim(_scope?.pointer.value, _key.currentContext?.findRenderObject(), centre);
 }
 
 class _BoxPainter extends CustomPainter {

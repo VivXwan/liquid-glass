@@ -248,7 +248,10 @@ class GlassLens {
   /// [dpr]: physical px per canvas px. [near]: the glass this one melts into
   /// ([GlassNeighbours.nearValues] each, [nearStride] numbers apiece, 4 at most); [late]: glass painted after this
   /// one that its rim mirrors ([lateStride] numbers apiece, 4 at most). Both are in this glass's design
-  /// units, from its lens centre. [low]: drawn at [GlassQuality.low].
+  /// units, from its lens centre. [low]: drawn at [GlassQuality.low]. [paint]: the glass is
+  /// painted over a still picture of the page rather than run over the backdrop ([pass] is then
+  /// the picture's top-left on screen): the physical px to one of the canvas's own, and the
+  /// canvas's top-left in its own coordinates.
   void write(
     ui.FragmentShader shader, {
     required ui.Offset origin,
@@ -257,8 +260,9 @@ class GlassLens {
     List<double> near = const [],
     List<double> late = const [],
     bool low = false,
+    ({double scale, ui.Offset at})? paint,
   }) {
-    final u = uniforms(origin: origin, pass: pass, dpr: dpr, near: near, late: late, low: low);
+    final u = uniforms(origin: origin, pass: pass, dpr: dpr, near: near, late: late, low: low, paint: paint);
     // uSize (the first two floats) is set by the engine.
     for (var i = 2; i < u.length; i++) {
       shader.setFloat(i, u[i]);
@@ -273,10 +277,12 @@ class GlassLens {
     List<double> near = const [],
     List<double> late = const [],
     bool low = false,
+    ({double scale, ui.Offset at})? paint,
   }) {
     final u = Float32List(UniformLayout.floatCount);
     void set(int at, List<double> values) => u.setAll(at, values);
     set(UniformLayout.uQuality, [low ? 0 : 1]);
+    set(UniformLayout.uPaint, paint == null ? [0, 0, 0, 0] : [1, paint.scale, paint.at.dx, paint.at.dy]);
 
     final r = refraction;
     final clear = clearness;

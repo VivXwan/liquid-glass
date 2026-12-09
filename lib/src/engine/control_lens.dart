@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'glass_lens.dart' show Rgb;
-import 'render_glass.dart' show GlassStats, glassPassOrigin, glassScreenOf;
+import 'render_glass.dart' show GlassBackdropLayer, GlassStats, glassPassOrigin, glassScreenOf;
 import 'spring.dart';
 
 /// Loads control_lens.frag, the controls' own glass (Slider, Switch, Checkbox), once for the app.
@@ -309,6 +309,10 @@ class RenderControlCanvas extends RenderBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    if (!GlassStats.drawGlass) {
+      _clip.layer = null;
+      return;
+    }
     _clip.layer = context.pushClipRect(true, offset, Offset.zero & size, (context, offset) {
       final layer = _layer.layer ??= _ControlLayer(this);
       context.pushLayer(layer, (_, _) {}, offset);
@@ -362,9 +366,15 @@ class RenderControlCanvas extends RenderBox {
   }
 }
 
-class _ControlLayer extends ContainerLayer {
+class _ControlLayer extends ContainerLayer with GlassBackdropLayer {
   _ControlLayer(this.canvas);
   final RenderControlCanvas canvas;
+
+  @override
+  String get glassKind => 'control';
+
+  @override
+  RenderBox? get glassBox => canvas.attached ? canvas : null;
 
   @override
   bool get alwaysNeedsAddToScene => true;

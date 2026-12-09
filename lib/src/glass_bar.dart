@@ -6,6 +6,7 @@ import 'glass_layer.dart';
 import 'glass_optics.dart';
 import 'glass_scope.dart';
 import 'glass_tabs.dart';
+import 'glass_painted.dart';
 
 /// A place in an app's [GlassNavigationBar]: its icon (and [selectedIcon] while it is the one
 /// shown), its label, and what a screen reader calls it where the label is hidden.
@@ -165,7 +166,10 @@ class GlassNavigationBar extends StatelessWidget {
   final VoidCallback? onExpand;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GlassLive(child: _live(context));
+
+  // Floats over the page's content: it reads what is under it, in a GlassPaintedBackground too.
+  Widget _live(BuildContext context) {
     final scroll = GlassScrollMinimize.maybeOf(context);
     if (minimized == null && scroll != null) {
       return ValueListenableBuilder(valueListenable: scroll, builder: (context, folded, _) => _build(context, folded, onExpand ?? () => scroll.value = false));
@@ -459,7 +463,10 @@ class _GlassTabBarState extends State<GlassTabBar> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GlassLive(child: _live(context));
+
+  // Floats over the page's content: it reads what is under it, in a GlassPaintedBackground too.
+  Widget _live(BuildContext context) {
     final controller = _controller!;
     assert(controller.length == widget.tabs.length, 'The controller has ${controller.length} tabs, the bar ${widget.tabs.length}.');
     return SafeArea(

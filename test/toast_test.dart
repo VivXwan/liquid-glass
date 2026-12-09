@@ -48,6 +48,17 @@ void main() {
     q.dispose();
   });
 
+  testWidgets('a toast sent before the toaster is built shows once it is', (tester) async {
+    final q = GlassToasts();
+    q.show('Sent early');
+    await tester.pumpWidget(_app(q));
+    expect(tester.takeException(), isNull);
+    await _run(tester, 1500);
+    expect(find.text('Sent early'), findsOneWidget);
+    await _run(tester, 6000);
+    q.dispose();
+  });
+
   testWidgets('a toast shows at the top end, 16 in, 360 wide, and goes after five seconds', (tester) async {
     final q = GlassToasts();
     await tester.pumpWidget(_app(q));

@@ -40,7 +40,8 @@ class GlassBadge extends StatefulWidget {
   /// The separator's colour. Left out: [textColor].
   final Color? dotColor;
 
-  /// Loops per second at rest.
+  /// Loops per second at rest. At 0 the text stands still, centred, and the badge asks for no
+  /// frames (a running badge redraws the page under it every frame).
   final double speed;
 
   /// How much of the colour covers what lies behind (0–1). At 0.6 or less the badge is clear
@@ -76,7 +77,7 @@ class _GlassBadgeState extends State<GlassBadge> with SingleTickerProviderStateM
   double _pointerMix = 0;
   GlassScopeData? _scope;
 
-  bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  bool get _still => widget.speed == 0 || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
   @override
   void initState() {
@@ -97,6 +98,17 @@ class _GlassBadgeState extends State<GlassBadge> with SingleTickerProviderStateM
       scope?.pointer.addListener(_pointerMoved);
     }
     _scope = scope;
+    _run();
+  }
+
+  @override
+  void didUpdateWidget(GlassBadge old) {
+    super.didUpdateWidget(old);
+    if (old.speed != widget.speed) _run();
+  }
+
+  /// The text runs unless it stands still.
+  void _run() {
     if (_still) {
       _ticker.stop();
     } else if (!_ticker.isActive) {
@@ -205,6 +217,7 @@ class _GlassBadgeState extends State<GlassBadge> with SingleTickerProviderStateM
             width: w + 2 * padX,
             height: h + padTop + padBottom,
             child: GlassCanvas(
+              live: true,
               program: program,
               lens: GlassLens(
                 width: w + 2 * padX,
@@ -250,14 +263,7 @@ class _GlassBadgeState extends State<GlassBadge> with SingleTickerProviderStateM
   }
 
   /// The way the cursor light comes from: the angle the pointer lies at, in half-degree steps.
-  double _aim() {
-    final pointer = _scope?.pointer.value;
-    final ro = context.findRenderObject();
-    if (pointer == null || ro is! RenderBox || !ro.attached || !ro.hasSize) return -math.pi / 2;
-    final d = pointer - ro.localToGlobal(ro.size.center(Offset.zero));
-    if (d.distance <= 0.5) return -math.pi / 2;
-    return (math.atan2(d.dy, d.dx) * (360 / math.pi)).roundToDouble() * math.pi / 360;
-  }
+  double _aim() => glassLightAim(_scope?.pointer.value, context.findRenderObject());
 }
 
 /// The text flowing through the badge: copies a text's width plus [gap] apart, each followed by

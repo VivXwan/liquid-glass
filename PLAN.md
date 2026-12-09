@@ -743,10 +743,142 @@ motion; tests; a gallery entry and a demo screen; one commit.
     {brightness, surface, theme})`. `flutter_test` moves to the package's dependencies for it
     (imported by tests only, so nothing of it reaches an app).*
 
+### Part I: in a real app, then fast enough for a 120 Hz phone *(231 package tests, 10 example tests)*
+The kit's first app (a page of cards, fields and charts under a top bar and a
+rail) ran at about 20 fps on the test phone. Its needs, then the work on the frame time. The aim is
+120 Hz: a frame in 8.3 ms.
+
+49. **A dock (`GlassDock`), and tabs one under another.** Navigation in a capsule of glass at an
+    edge of the window, as the app's rail.
+    ✅ *Done: `GlassDock` (`GlassDockItem`s, `GlassDockAction`s past a rule, a `GlassDockController`):
+    a column at the side of a wide window, a row at the foot of a narrow one; its handle drags it
+    along its edge or across to the other and tucks it into a tab at the edge, which brings it
+    back. A `prominent` place sits on a disc of `prominentColor`. Its places are `GlassTabs` with
+    `direction: Axis.vertical` (new): the options one under another, sharing the widest width, the
+    lens travelling and dragged down the column, arrows choosing. The current place tapped again
+    is told apart from a new one. 6 tests (`dock_test.dart`).*
+50. **Fixes the app found.**
+    ✅ *Done:
+    - A menu shutting with its submenu open takes the submenu with it, cleanly.
+    - A toast sent before the `GlassToaster` is built shows once it is.
+    - A `GlassBadge` at speed 0 holds its text still and asks for no frames.
+    - The cursor light's angle is worked out in one place (`glassLightAim`, half-degree steps)
+      for the layer, cap, switch and slider; a pointer moving over the page redraws a glass only
+      if its light turned.
+    - What sits on a `GlassLayer` is a `GlassBackdropGroup` of its own: it lies over that glass and
+      must see it, so it cannot share the page's picture. A card's buttons and fields share one
+      read between them.
+    - A box moved under a parent not yet laid out has no place on screen until it is
+      (`on_screen_test.dart`).*
+51. **Tools to see where a frame goes.**
+    ✅ *Done:
+    - `GlassStats.drawGlass` / `drawShadows`: leave the glass or its shadows undrawn, to see what
+      of a frame they are. Changing one repaints what is on screen, behind a repaint boundary too.
+    - `GlassStats.backdropsUnder(layer, screen:)`: the backdrop passes in a layer tree by kind
+      (`glass`, `control`, `vibrant`, `ripple`, `blur` for a plain `BackdropFilter`), the painted
+      glass (`painted`), how many glass are on screen and how much of the screen their canvases
+      cover. `GlassStats.bakes` counts painted glass drawn into an image (step 54).
+    - `example/lib/bench.dart`: an animated background under glass laid out case by case (1, 4
+      and 12 cards; a tenth of the area; no mirror, no frost…), each case held `BENCH_SECONDS`
+      and its frame times printed (`BENCH_ONLY=1,3` for some). Run as a profile build.
+    - GPU time per frame on macOS: Instruments' Metal System Trace (`xctrace`), 30 s at most and
+      its scratch files on a disk with room: a longer trace filled 40 GB.*
+52. **Measure first.** Where the time goes, on a MacBook (M4, 2560 × 1664) and the phone (Motorola
+    Signature, Vulkan, 120 Hz).
+    ✅ *Measured:
+    - macOS, GPU per frame (bench): 1 card 12 ms, 4 cards 19, 12 cards 32. Each backdrop pass costs
+      about 0.8 ms for its own sake (the render pass ends, the backdrop is copied, the filter
+      runs, the pass resumes); the rim's mirror about 1.6 ms a card.
+    - The phone, the app's busiest page (26 passes, glass over about 130% of the screen), raster
+      per frame: as it is 47–55 ms; no mirror 22–27; no corner smoothing 43–49; neither about 25;
+      plain blurred glass in place of the shader about 17; no glass 2–9.
+      `GlassQuality.low` (fewer reads) gained nothing: on the phone the shader is limited by its
+      arithmetic, not its reads, and the cost follows the area of glass. A page with 31 small
+      glass was cheap.
+    - So the shader cannot be made cheap enough by trimming it: even plain blur is twice the
+      budget. What must change is how much of the screen runs it each frame.*
+53. **Deep in the glass, skip the rim.** Most terms of the look (bevel, its shading, the bend, rim
+    light, mirror, lines, the drop shadow) are nothing past a certain depth.
+    ✅ *Done: a pixel further in than any rim term reaches, in a glass with no neighbour melted
+    into it and no blob, skips them (`deep` in the shader): no height field, no normal, no
+    shadow, no bezel pull. The mirror's band counts in that reach only while the glass mirrors.
+    Captures the same to 1 level.*
+54. **Glass on the page painted from a picture (`GlassPaintedBackground`, `GlassLive`).** Glass on
+    a page that is a still background (colour, soft glows) needs no backdrop pass: it can be drawn
+    from a picture of that background.
+    ✅ *Done: `GlassPaintedBackground(background:, child:, enabled:)` takes a picture of its
+    background after each frame it is painted (`toImageSync`, the screen's resolution), and the
+    glass under it is drawn as ordinary painting: the shader as a `Paint`'s shader over its own
+    box, reading that picture (`uPaint` tells the shader so; it then draws only its own colour).
+    Frosted glass reads a blurred copy of the picture, kept per blur, in place of a frost pass.
+    What floats over content and must see it is live, reading the screen as before:
+    `GlassLive(child:)` marks it. The kit's floating widgets are live by themselves (app bars,
+    navigation and tab bars, the dock, dialogs, toasts, menus, popups, search), and so is glass
+    that bends what its own widget paints beneath it (a badge's text, the tabs' lens, the
+    slide-to-confirm's thumb: `GlassCanvas(live: true)`).
+    Captures, live against painted: within 23 levels over about 3,000 px, light and dark. Seen in
+    the app: round buttons on a card are a little darker (they show the page, not the card under
+    them), and a field no longer mirrors a ghost of the label above it. On the phone the page went
+    from 26 passes to 6, yet its frame time hardly moved (37–47 ms; no mirror 22–26): the passes
+    were not the cost, the shader's arithmetic over the area is.*
+55. **Painted glass baked into an image.** Painted glass reads a still picture, so its look depends
+    only on its own state and where it lies over that picture: it can be drawn once and kept.
+    ✅ *Done: painted glass whose look (every uniform but its position) held still for a frame is
+    drawn into an image at the screen's resolution, and the image is drawn after that: a scroll
+    costs one image a glass, not the shader over every pixel. While its look changes (a press, a
+    slide) the shader runs straight onto the screen. At most 1 glass is baked a frame, and only glass on the screen
+    (glass waiting its turn asks for another frame). Come to rest (150 ms in place) more than 160 px from where it was
+    baked, a glass is baked again there; while it moves, its image goes along as it is. Until
+    then the image shows the page where it was baked: over a soft background, not to be seen.
+    The app's pages baked are the same as painted but for the clock. Not covered by a widget
+    test: the shader does not load under `flutter test`.
+    On the phone, the page held still: raster 3–7 ms, 90 fps of 90 (from 37–47 ms). Scrolling, at
+    first it baked again whenever a glass had moved 32 px: two bakes nearly every frame (about 40
+    in half a second), each as dear as the glass drawn live, and raster stayed 25–30 ms. Now a
+    glass is baked again only once it comes to rest. That left 20–38 bakes a half second while
+    scrolling: the look of each card held the live top bar its rim mirrors (`uLate`), which moves
+    against the card on every scroll, so the card was never still. Painted glass now heeds only
+    painted glass (which moves with it; live glass is not in its picture anyway), painted glass
+    counts as in the scene for its neighbours (before, it was never mirrored by the card under
+    it), and two looks the same but for rounding are the same.
+    Then (120 Hz): still, 2–6 ms at 120 fps; scrolling 16–20 ms at worst, 10–45 bakes a half
+    second. Baked glass is now drawn at full quality whatever `GlassQuality.adaptive` says (its
+    turn to low baked every glass again, which made frames late, which kept it low), and is
+    baked again only once it comes to rest over 160 px from where it was baked, from 32.
+    Then: scrolling at 95–118 fps, raster 4.5–11 ms on average, the worst frames (18–28 ms) the
+    ones with bakes. `GLASS_BAKE_LOG=true` prints why each glass is baked or stops being steady;
+    a finger scroll on macOS (the app's capture tool) showed three causes, all fixed: a frame
+    between two moves of a finger counted as rest (rest is now 150 ms in place); glass off the
+    screen was baked too (now only glass on screen); and `GlassQuality.adaptive`'s turn marked
+    every glass stale (baked glass now goes by its look alone). One bake a frame, from two: a
+    large card's bake is a frame's budget on the phone. A 600 px scroll of the busiest page: each
+    glass on screen baked once, none while moving, 7 once it came to rest (1 a frame). To
+    measure again.*
+56. **A cheaper mirror for live glass.** What is still live (the floating bars) runs the mirror
+    over a band up to 0.58 × its reach deep.
+    ✅ *Done: one read each way a depth (the mirrored and what lies under it), along the rim by
+    turns, in place of three across: 6 reads of 3 taps, 18 points a rim pixel from 36. With 2
+    taps (12 points) text and stripes near the rim showed as streaks; with 3 they do not. The
+    demo and scroll captures are within a few levels of before, and the rim lines the same.*
+
+57. **A scroll does not light the glass it starts on.** A finger that lands on a card to scroll
+    lit it (its press light and glow), and the lit card was drawn live, not baked, while it faded.
+    ✅ *Done: in a scrolling page (a `Scrollable` above it), a finger (touch or stylus; not a
+    mouse) landing on a `GlassLayer` is not a press yet, as iOS delays touches in a scroll view.
+    It becomes one if it holds still for `kPressTimeout` (100 ms), or lifts within `kTouchSlop`
+    (18 px) of where it landed: a tap, which plays the press as the finger lifts (held 120 ms,
+    then let go). Moved further first, it is a scroll and lights nothing; a press already held
+    that then moves past the slop lets go. Outside a scrolling page, and with a mouse, a press
+    lights as it lands, as before. The tap's callbacks are not touched. 5 tests
+    (`scroll_press_test.dart`). The 600 px scroll on macOS: no glass changes its look.*
+
 ### Measured so far
 Working out each glass's place per frame costs 4–16 µs per glass (about 0.1 ms a frame for 8–18 glass),
 and unchanged glass reuses its last filter. The real cost is the shader on the GPU: about 1 ms a frame
 for 8 glass while scrolling (macOS, profile build, `GLASS_STATS`).
+On a phone the shader's arithmetic over the area of glass is the cost (step 52): about 0.35 ms a
+frame for each percent of the screen under glass. Glass over a still page is baked (steps 54–55),
+so only floating glass runs the shader each frame.
 
 ### On hold
 - Tilt lighting from the gyroscope.

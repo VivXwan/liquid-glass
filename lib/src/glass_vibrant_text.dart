@@ -292,9 +292,12 @@ class RenderGlassVibrantText extends RenderBox {
 }
 
 /// A backdrop filter layer that asks its text for the filter each time the scene is built.
-class _VibrantLayer extends ContainerLayer {
+class _VibrantLayer extends ContainerLayer with GlassBackdropLayer {
   _VibrantLayer(this.text);
   final RenderGlassVibrantText text;
+
+  @override
+  String get glassKind => 'vibrant';
 
   @override
   bool get alwaysNeedsAddToScene => true;

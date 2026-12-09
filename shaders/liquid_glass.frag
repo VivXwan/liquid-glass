@@ -35,7 +35,7 @@ uniform sampler2D uTexture;
 // Taps per read of the rim mirror (three depths × what it sees and what lies under it × three
 // across: 18 reads, 36 taps; 72 before). At low quality (uQuality 0, GlassQuality.low) one, and every blurred read
 // of the backdrop one read.
-#define MIRROR_TAPS 2
+#define MIRROR_TAPS 3
 
 out vec4 fragColor;
 
@@ -50,6 +50,13 @@ vec2 texUv(vec2 p) {
   // 3.47, on screen and offscreen): flipped, the glass reads the wrong part of the screen;
   // unflipped, OpenGL ES draws what Vulkan does, within 2 levels.
   return clamp(p, vec2(0.5), uSize - 0.5) / uSize;
+}
+// The pixel's colour: [col] (premultiplied) over what is behind. Run as a backdrop filter the
+// glass draws the whole pixel, what is behind included; painted (uPaint.x, over a still picture
+// of the page) it is drawn over what is there, so only its own colour, and nothing where it has
+// none.
+void finish(vec4 col, vec3 behind) {
+  fragColor = uPaint.x > 0.5 ? col : vec4(col.rgb + behind * (1.0 - col.a), 1.0);
 }
 // design units (canvas) -> physical px in the backdrop texture
 vec2 toUv(vec2 d) {
@@ -192,8 +199,8 @@ float field(vec2 p) {
 // its centre from the lens centre and half size; uLateLook: its colour and corner radius).
 // The original reads a mip level of a half-size picture of the surroundings: a box 2^L wide,
 // averaged. Four taps a quarter box apart left text near the rim as crisp copies; each of the
-// mirror's nine reads (k) takes MIRROR_TAPS on its own turn of a spiral out to half the box
-// instead, so between them they cover it (18 points; 9 at low quality, one a read).
+// mirror's reads (k, of nine turns) takes MIRROR_TAPS on its own turn of a spiral out to half
+// the box instead, so between them they cover it (six reads: 18 points; 6 at low quality).
 vec3 aroundLod(vec2 p, float lod, float k) {
   if (lod < 0.05) return sampleAt(p);
   float o = exp2(lod) * 0.5;
@@ -278,13 +285,34 @@ vec3 saturate(vec3 c, float s) {
 }
 
 void main() {
-  // This pixel on screen, and the screen's place in the texture.
-  vec2 here = uPass + gl_FragCoord.xy;
-  gShift = FlutterFragCoord().xy - here;
+  // This pixel on screen, and the screen's place in the texture. Painted, FlutterFragCoord is
+  // the point in the canvas's own coordinates (uPaint.y physical px to one, its top-left at
+  // uPaint.zw) and the texture is a picture of the page whose top-left is at uPass on screen.
+  vec2 here;
+  if (uPaint.x > 0.5) {
+    here = uOrigin + (FlutterFragCoord().xy - uPaint.zw) * uPaint.y;
+    gShift = -uPass;
+  } else {
+    here = uPass + gl_FragCoord.xy;
+    gShift = FlutterFragCoord().xy - here;
+  }
   vec3 behind = sampleAt(here);
   vec2 px = here - uOrigin;
+  // Outside the canvas the clip drops the pixel: nothing to work out.
+  if (px.x < 0.0 || px.y < 0.0 || px.x > uCanvas.x || px.y > uCanvas.y) {
+    finish(vec4(0.0), behind);
+    return;
+  }
   vec2 local = px / uUnit - uCenter;
   float dist = shape(local);
+
+  // Deep inside a glass of its own (none melted into it, no blob), further in than anything at its
+  // rim reaches (the bevel and its shading, the bend, the rim light, the mirror, the lines), every
+  // rim term is nothing: deep, they are not worked out. Most of a card's pixels are deep.
+  float rimLight = max(uDevicePx * 1.1, 1.0) * uRimWidth;
+  float reach = max(max(max(uBevel * 1.25, uBevel + 2.5), max(uBevel * uEdgeBand, 3.4 * rimLight)),
+                    max(max(uMirror.x + uMirror.y > 0.0 ? uMirror.z : 0.0, uBezel.x), max(1.8 * uCssPx, max(uBorderWidth, uOutlineWidth) + uDevicePx)));
+  bool deep = uNearCount <= 0.0 && uBlobShape.y <= 0.0 && -dist > reach + 1.0;
 
   // Melted into other glass (COHESION), both canvases draw one body: each its own side of the line
   // where the two glasses are as near (side: how much nearer the nearest neighbour is here). What
@@ -403,11 +431,15 @@ void main() {
   // Drop shadow: tight + ambient, kept near the glass, faded before the canvas edge.
   float vFade = smoothstep(-0.1, 0.9, ny) * 0.92 + 0.08;
   float outside = mix(smoothstep(-4.0 * scale, 14.0 * scale, dist), 1.0, uShadowFlush);
-  float near = 1.0 - smoothstep(-6.0 * scale, shadowSoft, caster(local - vec2(0.0, shadowOffset)));
-  float far = 1.0 - smoothstep(-10.0 * scale, shadowSoft * 1.5, caster(local - vec2(0.0, shadowOffset * 1.6)));
   float border = min(min(px.x, px.y), min(uCanvas.x - px.x, uCanvas.y - px.y));
-  float sh = clamp((near + far) * shadowAmount * vFade * outside, 0.0, 0.85) * smoothstep(0.0, 14.0, border);
-  vec4 outsideCol = vec4(0.0, 0.0, 0.0, 1.0 - dim(1.0 - sh));
+  // The shadow lies outside the glass: deep inside, the glass covers it.
+  vec4 outsideCol = vec4(0.0, 0.0, 0.0, 0.0);
+  if (!deep) {
+    float near = 1.0 - smoothstep(-6.0 * scale, shadowSoft, caster(local - vec2(0.0, shadowOffset)));
+    float far = 1.0 - smoothstep(-10.0 * scale, shadowSoft * 1.5, caster(local - vec2(0.0, shadowOffset * 1.6)));
+    float sh = clamp((near + far) * shadowAmount * vFade * outside, 0.0, 0.85) * smoothstep(0.0, 14.0, border);
+    outsideCol = vec4(0.0, 0.0, 0.0, 1.0 - dim(1.0 - sh));
+  }
 
   float glowAt = 0.0;
   if (uGlow.w > 0.0) {
@@ -449,12 +481,12 @@ void main() {
     }
     if (cover <= 0.0) {
       vec4 o = outsideCol * (1.0 - mask);
-      fragColor = vec4(o.rgb + behind * (1.0 - o.a), 1.0);
+      finish(o, behind);
       return;
     }
   }
   if (mask <= 0.0) {
-    fragColor = vec4(outsideCol.rgb + behind * (1.0 - outsideCol.a), 1.0);
+    finish(outsideCol, behind);
     return;
   }
 
@@ -467,18 +499,29 @@ void main() {
   float edgeBand = mix(uEdgeBand, uBlobMat.w, own);
 
   // Surface normal from the bevel height field.
+  // Deep, past the bevel, the surface is flat (height 1, facing straight out), and the way out to
+  // the rim is wanted only by rim terms, which are nothing there.
   float e = 1.25 * scale;
-  float h = height(local, bevel);
-  vec2 grad = vec2(height(local + vec2(e, 0.0), bevel) - h, height(local + vec2(0.0, e), bevel) - h) / e;
+  float h = 1.0;
+  vec2 grad = vec2(0.0);
+  vec2 dir = vec2(0.0, -1.0);
+  if (!deep) {
+    h = height(local, bevel);
+    grad = vec2(height(local + vec2(e, 0.0), bevel) - h, height(local + vec2(0.0, e), bevel) - h) / e;
+    dir = normalize(vec2(shape(local + vec2(e, 0.0)) - dist, shape(local + vec2(0.0, e)) - dist) + 1e-6);
+  }
   vec3 normal = normalize(vec3(-grad * 42.0 * scale, 1.0));
   float depth = clamp(1.0 - h, 0.0, 1.0);
   float edge = 1.0 - smoothstep(0.0, bevel * edgeBand, -dist);
-  vec2 dir = normalize(vec2(shape(local + vec2(e, 0.0)) - dist, shape(local + vec2(0.0, e)) - dist) + 1e-6);
 
   vec3 glass;
   if (uTextured > 0.5 && uBezel.x > 0.0) {
-    float fd = field(local);
-    vec2 way = normalize(vec2(field(local + vec2(e, 0.0)) - fd, field(local + vec2(0.0, e)) - fd) + 1e-6);
+    // The way the bezel pulls: deep, past the bezel, it pulls nothing.
+    vec2 way = vec2(0.0);
+    if (!deep) {
+      float fd = field(local);
+      way = normalize(vec2(field(local + vec2(e, 0.0)) - fd, field(local + vec2(0.0, e)) - fd) + 1e-6);
+    }
     float x = clamp(-dist / uBezel.x, 0.0, 1.0);
     float pull = uBezel.y * (1.0 - sqrt((2.0 - x) * x));
     vec2 middle = uCenter + vec2(uBodyX, 0.0);
@@ -591,13 +634,15 @@ void main() {
   float left = clamp(-dir.x, 0.0, 1.0);
   float down = clamp(dir.y, 0.0, 1.0);
   float inner = uInner * lit;
-  float innerBand = smoothstep(bevel * -0.19, bevel * -0.024, dist);
-  glass *= dim(1.0 - innerBand * (up + left * 0.6 + right * 0.3 + down * 0.15) * inner * 2.2);
-  float deepBand = smoothstep(bevel * -0.73, bevel * -0.13, dist);
-  glass *= dim(1.0 - deepBand * left * inner * 2.0);
-  float hx = (dist + bevel * 0.45) / (bevel * 0.26);
-  float ring = exp(-hx * hx);
-  glass *= dim(1.0 - ring * (right * 0.9 + up * 0.5 + left * 0.4 + down * 0.3) * inner * 1.5);
+  if (!deep) {
+    float innerBand = smoothstep(bevel * -0.19, bevel * -0.024, dist);
+    glass *= dim(1.0 - innerBand * (up + left * 0.6 + right * 0.3 + down * 0.15) * inner * 2.2);
+    float deepBand = smoothstep(bevel * -0.73, bevel * -0.13, dist);
+    glass *= dim(1.0 - deepBand * left * inner * 2.0);
+    float hx = (dist + bevel * 0.45) / (bevel * 0.26);
+    float ring = exp(-hx * hx);
+    glass *= dim(1.0 - ring * (right * 0.9 + up * 0.5 + left * 0.4 + down * 0.3) * inner * 1.5);
+  }
 
   // Rim light + fresnel; leans a little towards the cursor when there is one.
   float fresnel = pow(clamp(1.0 - normal.z, 0.0, 1.0), 6.0);
@@ -628,10 +673,13 @@ void main() {
       float sw = i == 0 ? uSeen.x : (i == 1 ? uSeen.y : uSeen.z);
       float ahead = look * (0.4 + 0.3 * float(i));
       vec2 at = rimAt + dir * ahead;
+      // One read each way a depth, each from its own turn of the spiral (k), and along the rim
+      // by turns (across): together the six cover what the original's soft patch does.
       float k = float(i) * 3.0;
-      seen += (around(at, mirrorShape.z, k) * 0.4 + around(at + across, mirrorShape.z, k + 1.0) * 0.3 + around(at - across, mirrorShape.z, k + 2.0) * 0.3) * sw;
+      vec2 along = across * (float(i) - 1.0);
+      seen += around(at + along, mirrorShape.z, k) * sw;
       vec2 below = rimAt - dir * min(ahead, inside);
-      under += (around(below, mirrorShape.z, k) * 0.4 + around(below + across, mirrorShape.z, k + 1.0) * 0.3 + around(below - across, mirrorShape.z, k + 2.0) * 0.3) * sw;
+      under += around(below - along, mirrorShape.z, k + 1.0) * sw;
     }
   } else {
     seen = uSurface;
@@ -677,5 +725,5 @@ void main() {
   }
   glass = mix(glass, vec3(uBlobLine.w), smoothstep(-uBlobLine.x - aa, -uBlobLine.x + aa, dist) * uBlobLine.y * own);
   vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0), mask * cover);
-  fragColor = vec4(col.rgb + behind * (1.0 - col.a), 1.0);
+  finish(col, behind);
 }

@@ -76,6 +76,7 @@ class GlassTabs<T> extends StatefulWidget {
     required this.options,
     required this.value,
     required this.onChanged,
+    this.onReselected,
     this.semanticLabel,
     this.size = GlassTabsSize.md,
     this.highlightColor,
@@ -92,6 +93,7 @@ class GlassTabs<T> extends StatefulWidget {
     this.textStyle,
     this.expand = false,
     this.stacked = false,
+    this.direction = Axis.horizontal,
   });
 
   final List<GlassTabOption<T>> options;
@@ -99,6 +101,9 @@ class GlassTabs<T> extends StatefulWidget {
   /// The selected value; any change slides the lens. Null: nothing selected.
   final T? value;
   final ValueChanged<T> onChanged;
+
+  /// The chosen option chosen again (a tap on it): to go back to the start of what it shows, say.
+  final ValueChanged<T>? onReselected;
 
   /// What the group is called, for a screen reader.
   final String? semanticLabel;
@@ -137,6 +142,11 @@ class GlassTabs<T> extends StatefulWidget {
   /// The icon over the label, as on a bar at the bottom of an app (the options then as tall as
   /// both, with 6 px above and below, unless [optionHeight] says). Default: side by side.
   final bool stacked;
+
+  /// How the options are laid out: side by side (default), or one under another, as on a rail
+  /// down the side of a window. The lens travels and is dragged along this axis; [expand] then
+  /// fills the height given, and the options share the width of the widest.
+  final Axis direction;
 
   @override
   State<GlassTabs<T>> createState() => _GlassTabsState<T>();
@@ -190,6 +200,11 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
   int? _downOn;
   bool _moved = false;
   Offset _pointerAt = Offset.zero;
+
+  bool get _vertical => widget.direction == Axis.vertical;
+
+  /// A point's coordinate along the options' axis, and across it.
+  double _along(double x, double y) => _vertical ? y : x;
 
   final _mx = Spring(), _my = Spring(), _mw = Spring(), _mh = Spring(), _mr = Spring();
   final _press = Spring();
@@ -312,7 +327,7 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (o == null) continue;
-      final dd = (o.x - x).abs() + (o.y - y).abs() * 4;
+      final dd = _vertical ? (o.y - y).abs() + (o.x - x).abs() * 4 : (o.x - x).abs() + (o.y - y).abs() * 4;
       if (dd < d) {
         d = dd;
         best = i;
@@ -449,8 +464,13 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
       final near = _nearest(drag, _dragY ?? _my.x);
       if (near != null && all.isNotEmpty) {
         final o = _options()[near]!;
-        final xs = all.map((o) => o.x);
-        goal = (x: drag.clamp(xs.reduce(math.min), xs.reduce(math.max)), y: o.y, w: o.w, h: o.h, r: target.r);
+        if (_vertical) {
+          final ys = all.map((o) => o.y);
+          goal = (x: o.x, y: (_dragY ?? o.y).clamp(ys.reduce(math.min), ys.reduce(math.max)), w: o.w, h: o.h, r: target.r);
+        } else {
+          final xs = all.map((o) => o.x);
+          goal = (x: drag.clamp(xs.reduce(math.min), xs.reduce(math.max)), y: o.y, w: o.w, h: o.h, r: target.r);
+        }
       }
     } else if (_apart) {
       // Let go, it stays where it appeared.
@@ -491,7 +511,10 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
   void _choose(int i) {
     if (i < 0 || i >= widget.options.length) return;
     final v = widget.options[i].value;
-    if (v == widget.value) return;
+    if (v == widget.value) {
+      widget.onReselected?.call(v);
+      return;
+    }
     GlassHaptic.snap.play(context);
     widget.onChanged(v);
   }
@@ -503,16 +526,23 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
     final target = _target;
     if (!_pressed || _active || target == null || !_lensy) return;
     final x = _dragX ?? _downX;
-    final near = _nearest(x, _downY);
+    final y = _dragY ?? _downY;
+    final near = _nearest(x, y);
     if (near == null) return;
-    final all = _options().whereType<_Box>().map((o) => o.x);
+    final boxes = _options().whereType<_Box>();
     final o = _options()[near]!;
-    _place((x: x.clamp(all.reduce(math.min), all.reduce(math.max)), y: o.y, w: o.w, h: o.h, r: target.r));
+    if (_vertical) {
+      final ys = boxes.map((o) => o.y);
+      _place((x: o.x, y: y.clamp(ys.reduce(math.min), ys.reduce(math.max)), w: o.w, h: o.h, r: target.r));
+    } else {
+      final xs = boxes.map((o) => o.x);
+      _place((x: x.clamp(xs.reduce(math.min), xs.reduce(math.max)), y: o.y, w: o.w, h: o.h, r: target.r));
+    }
     _bud.snap(0);
     _press.snap(1);
     _apart = _active = true;
     _dragX = x;
-    _dragY = _downY;
+    _dragY = y;
     _fading = true;
     _fade.animateTo(1, curve: Curves.easeOut);
     _lightUnder();
@@ -573,10 +603,11 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
     if (e.pointer != _finger) return;
     _pointerAt = e.localPosition;
     if (!_lensy || _target == null) return;
-    final x = e.localPosition.dx;
-    if (!_moved && (x - _downX).abs() < 4) return;
+    final x = e.localPosition.dx, y = e.localPosition.dy;
+    if (!_moved && (_along(x, y) - _along(_downX, _downY)).abs() < 4) return;
     _moved = true;
     _dragX = x;
+    _dragY = y;
     // Dragged before it was held long enough: the glass appears now.
     if (_holdTimer != null) {
       _holdTimer!.cancel();
@@ -712,7 +743,12 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
                 children: [
                   if (o.icon != null) o.icon!,
                   if (o.label != null && o.label!.isNotEmpty)
-                    Text(o.label!, maxLines: 1, softWrap: false, overflow: widget.expand ? TextOverflow.ellipsis : TextOverflow.clip),
+                    // Given a share of the bar (or the rail's width), a label gives way to its icon
+                    // and ellipsizes rather than overflow.
+                    if (widget.expand || _vertical)
+                      Flexible(child: Text(o.label!, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis))
+                    else
+                      Text(o.label!, maxLines: 1, softWrap: false, overflow: TextOverflow.clip),
                 ],
               ),
             ),
@@ -720,7 +756,7 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
       return SizedBox(
         key: keyed ? _keys[i] : null,
         // Filling the bar, an option takes its share whole (the stack around it would loosen it).
-        width: widget.expand ? double.infinity : null,
+        width: widget.expand || _vertical ? double.infinity : null,
         height: widget.optionHeight ?? (widget.stacked ? size.icon + 2 + size.lineHeight + 12 : size.height),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: widget.optionPadding ?? size.padX),
@@ -738,16 +774,20 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
       );
     }
 
-    Widget row(Widget Function(int i) option) => Padding(
-          padding: EdgeInsets.all(widget.padding),
-          child: Row(
-            mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
-            spacing: widget.gap,
-            children: [
-              for (var i = 0; i < widget.options.length; i++) widget.expand ? Expanded(child: option(i)) : option(i),
-            ],
-          ),
-        );
+    Widget row(Widget Function(int i) option) {
+      Widget line = Flex(
+        direction: widget.direction,
+        mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: _vertical ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+        spacing: widget.gap,
+        children: [
+          for (var i = 0; i < widget.options.length; i++) widget.expand ? Expanded(child: option(i)) : option(i),
+        ],
+      );
+      // Down a rail the options share the width of the widest.
+      if (_vertical) line = IntrinsicWidth(child: line);
+      return Padding(padding: EdgeInsets.all(widget.padding), child: line);
+    }
 
     // The options as they rest: the flat highlight under the selected one.
     final options = row((i) {
@@ -818,7 +858,7 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
                 top: -lens.cy + _my.x,
                 width: lens.width,
                 height: lens.height,
-                child: GlassCanvas(program: program, lens: lens),
+                child: GlassCanvas(program: program, lens: lens, live: true),
               ),
               // The labels in the selected colour on the frosted lens, fading as it clears
               // (the original's front layer).
@@ -889,9 +929,11 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
     final padTop = (tall * 0.3 + 6).roundToDouble();
     final padBottom = (tall * 1.1 + 8).roundToDouble();
     final unit = (_mh.x / _optionUnits) * s;
+    // The lens swells across its travel and stretches a little along it.
     final swell = 1 + _travelH * p;
-    final hx = (_mw.x / 2) * (1 + _travelW * p) * s;
-    final hy = (_mh.x / 2) * swell * s;
+    final along = 1 + _travelW * p;
+    final hx = (_mw.x / 2) * (_vertical ? swell : along) * s;
+    final hy = (_mh.x / 2) * (_vertical ? along : swell) * s;
     final bevel = lerp(_optionUnits * 0.42, 62 * _optics, pc);
     final pill = target.r == null;
     // The highlight's corners, growing with the glass; a pill stays a pill.
@@ -945,13 +987,7 @@ class _GlassTabsState<T> extends State<GlassTabs<T>> with TickerProviderStateMix
 
   /// The way the cursor light comes from: the angle the pointer lies at from the lens, in
   /// half-degree steps.
-  double _aim(RenderBox root) {
-    final pointer = _scope?.pointer.value;
-    if (pointer == null) return -math.pi / 2;
-    final d = pointer - root.localToGlobal(Offset(_mx.x, _my.x));
-    if (d.distance <= 0.5) return -math.pi / 2;
-    return (math.atan2(d.dy, d.dx) * (360 / math.pi)).roundToDouble() * math.pi / 360;
-  }
+  double _aim(RenderBox root) => glassLightAim(_scope?.pointer.value, root, Offset(_mx.x, _my.x));
 }
 
 class _RRectClip extends CustomClipper<RRect> {

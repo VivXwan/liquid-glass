@@ -136,6 +136,23 @@ void main() {
     expect(find.text('Favourites'), findsNothing);
   });
 
+  testWidgets('the menu shutting with its submenu open takes the submenu too, cleanly', (tester) async {
+    await tester.pumpWidget(_Options(seen: []));
+    await tester.tapAt(_trigger(tester).center);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to'));
+    await tester.pumpAndSettle();
+    expect(find.text('Favourites'), findsOneWidget);
+    // Away from both cards: the menu goes, and the submenu with it, outside the build.
+    await tester.tapAt(const Offset(780, 580));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Favourites'), findsNothing);
+  });
+
   testWidgets('pointing at the submenu opens it; pointing at another item shuts it', (tester) async {
     await tester.pumpWidget(_Options(seen: []));
     await tester.tapAt(_trigger(tester).center);

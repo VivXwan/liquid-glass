@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/gestures.dart' show kPrimaryButton;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kPressTimeout, kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -18,7 +19,9 @@ import 'engine/render_glass.dart';
 import 'engine/spring.dart';
 import 'engine/corners.dart';
 import 'engine/plain_glass.dart';
+import 'glass_backdrop_group.dart';
 import 'glass_optics.dart';
+import 'glass_painted.dart';
 import 'glass_scope.dart';
 import 'glass_theme.dart';
 
@@ -212,6 +215,22 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
 
   bool _hovered = false;
   bool _pointerDown = false;
+
+  // A finger down on glass in a scrolling page: not a press yet, for it may be the start of a
+  // scroll (as iOS delays touches in a scroll view). It becomes one if it holds still for
+  // kPressTimeout, or lifts within kTouchSlop of where it landed (a tap: lit as it lifts); moved
+  // further first, it is a scroll and lights nothing.
+  PointerDownEvent? _pending;
+  Timer? _pendingTimer;
+
+  // Where a finger held long enough to press, in a scrolling page, landed: past kTouchSlop from
+  // there it turns into a scroll after all, and the press lets go.
+  Offset? _scrollPressAt;
+
+  // A tap lit as the finger lifts is held pressed this long (s), so it swells and lights as a
+  // press does before it lets go.
+  double _tapHold = 0;
+  static const _tapHoldFor = 0.12;
   Size _size = Size.zero;
 
   // The light of a press (GLOW, `_flashing`). What holds it: the pointer that pressed
@@ -306,8 +325,8 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     super.didChangeDependencies();
     final scope = GlassScope.maybeOf(context);
     if (scope?.pointer != _scope?.pointer) {
-      _scope?.pointer.removeListener(_wake);
-      scope?.pointer.addListener(_wake);
+      _scope?.pointer.removeListener(_pointerWake);
+      scope?.pointer.addListener(_pointerWake);
     }
     _scope = scope;
   }
@@ -343,7 +362,8 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
 
   @override
   void dispose() {
-    _scope?.pointer.removeListener(_wake);
+    _pendingTimer?.cancel();
+    _scope?.pointer.removeListener(_pointerWake);
     _ticker.dispose();
     _frame.dispose();
     super.dispose();
@@ -357,21 +377,60 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
 
   /// Reduced motion, or glass not drawn: every spring rests at its target.
   bool get _still => _reduceMotion || !_drawn;
-  bool get _held => _pointerDown || widget.pressed;
+  bool get _held => _pointerDown || widget.pressed || _tapHold > 0;
 
   void _wake() {
     if (!mounted) return;
+    _fresh = true;
+    _start();
+  }
+
+  /// The pointer moved somewhere on the page: the glass looks again, but redraws only if its
+  /// cursor light turned (see [_tick]).
+  void _pointerWake() {
+    if (mounted) _start();
+  }
+
+  void _start() {
     if (!_ticker.isActive) {
       _last = Duration.zero;
       _ticker.start();
     }
   }
 
+  // Whether the next frame must be drawn whatever moved (something other than the pointer woke
+  // the glass), and whether the last one moved (its springs land on their targets a frame later).
+  bool _fresh = true;
+  bool _wasMoving = false;
+
+  /// The cursor light's angle as last drawn (-π/2 without one), and whether this glass has one.
+  double _drawnAim = -math.pi / 2;
+  bool _drawnLit = false;
+
+  /// The angle [pointer] lies at from the glass's centre, in half-degree steps: all the cursor
+  /// light reads of it. Straight up without a pointer, or with one on the centre.
+  double _aimAt(Offset? pointer) => glassLightAim(pointer, context.findRenderObject());
+
   /// Where the glass rests on screen (its centre, without the pull: that is drawn inside).
-  Offset? _restCentre() {
-    final ro = context.findRenderObject();
-    if (ro is! RenderBox || !ro.attached || !ro.hasSize) return null;
-    return ro.localToGlobal(ro.size.center(Offset.zero));
+  Offset? _restCentre() => glassOnScreen(context.findRenderObject());
+
+  /// A pointer pressed on the glass: it holds it, lights it and is followed by it.
+  void _pressDown(PointerDownEvent e) {
+    if (!widget.enabled || widget.busy) return;
+    _pending = null;
+    _pendingTimer?.cancel();
+    _pendingTimer = null;
+    _pointerDown = true;
+    _shineAt = _fromCentre(e.localPosition);
+    _pressLight(e);
+    _claim(e);
+    _wake();
+  }
+
+  void _dropPending() {
+    _pending = null;
+    _pendingTimer?.cancel();
+    _pendingTimer = null;
   }
 
   /// A press holds the innermost glass under it that can be pulled, and it is followed wherever
@@ -484,6 +543,11 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     var moving = false;
     final w = _size.width, h = _size.height;
     final maxScale = 1 + 2 * Swell.maxGrowPx / math.max(w, 1);
+    if (_tapHold > 0) {
+      _tapHold = math.max(0, _tapHold - dt);
+      if (_tapHold == 0 && _flashBy == -1) _flashBy = null;
+      moving = true;
+    }
 
     while (_budSprings.length < _buds.length) {
       _budSprings.add(Spring());
@@ -588,7 +652,13 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
       moving = true;
     }
 
-    _frame.value++;
+    // Redrawing every glass on the page whenever the mouse moves is most of its cost on a
+    // desktop; the pointer changes nothing but the light's angle, so glass whose angle is still
+    // the same half-degree (most of it, away from the pointer) is left as drawn.
+    final lightTurned = pointerMoved && _drawnLit && _aimAt(pointer) != _drawnAim;
+    if (moving || _wasMoving || _fresh || lightTurned) _frame.value++;
+    _fresh = false;
+    _wasMoving = moving;
     if (!moving && !pointerMoved) _ticker.stop();
   }
 
@@ -631,7 +701,9 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
 
     final hosted = ListenableBuilder(
       listenable: _frame,
-      child: widget.child,
+      // What sits on the glass lies over it, so its glass cannot share the page's picture; it
+      // shares one of its own instead, taken with this glass in it.
+      child: GlassBackdropGroup(child: widget.child),
       builder: (context, child) {
         final s = widget.swell ? math.max(0.5, _scale.x) : 1.0;
         // A pull moves the glass and stretches it, content and all; the canvas undoes the stretch
@@ -691,23 +763,56 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
         behavior: HitTestBehavior.opaque,
         onPointerDown: (e) {
           if (!widget.enabled || widget.busy) return;
-          _pointerDown = true;
-          _shineAt = _fromCentre(e.localPosition);
-          _pressLight(e);
-          _claim(e);
-          _wake();
+          if (e.kind != PointerDeviceKind.mouse && Scrollable.maybeOf(context) != null) {
+            _pendingTimer?.cancel();
+            _pending = e;
+            _pendingTimer = Timer(kPressTimeout, () {
+              final down = _pending;
+              if (down != null && mounted) {
+                _pressDown(down);
+                _scrollPressAt = down.position;
+              }
+            });
+            return;
+          }
+          _pressDown(e);
         },
         // A held pointer is heard wherever it goes, outside the glass too.
         onPointerMove: (e) {
+          final down = _pending;
+          if (down != null && down.pointer == e.pointer && (e.position - down.position).distance > kTouchSlop) _dropPending();
+          final pressedAt = _scrollPressAt;
+          if (pressedAt != null && _pointerDown && (e.position - pressedAt).distance > kTouchSlop) {
+            _scrollPressAt = null;
+            _pointerDown = false;
+            _pull.release(e.pointer);
+            if (_flashBy == e.pointer) _flashBy = null;
+            _wake();
+          }
           if (_pull.move(e.pointer, e.position)) _wake();
         },
         onPointerUp: (e) {
+          final down = _pending;
+          if (down != null && down.pointer == e.pointer) {
+            // A tap: the press plays now, held a moment, then lets go.
+            _dropPending();
+            _pressDown(down);
+            _pull.release(e.pointer);
+            _pointerDown = false;
+            _tapHold = _tapHoldFor;
+            if (_flashBy == e.pointer) _flashBy = -1;
+            _wake();
+            return;
+          }
+          _scrollPressAt = null;
           _pointerDown = false;
           _pull.release(e.pointer);
           if (_flashBy == e.pointer) _flashBy = null;
           _wake();
         },
         onPointerCancel: (e) {
+          if (_pending?.pointer == e.pointer) _dropPending();
+          _scrollPressAt = null;
           _pointerDown = false;
           _pull.release(e.pointer);
           if (_flashBy == e.pointer) _flashBy = null;
@@ -829,13 +934,9 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     );
 
     // The cursor light: the angle the pointer lies at from the glass, in half-degree steps.
-    var aim = -math.pi / 2;
-    final pointer = _scope?.pointer.value;
-    final ro = context.findRenderObject();
-    if (o.cursorLight && pointer != null && ro is RenderBox && ro.attached && ro.hasSize) {
-      final d = pointer - ro.localToGlobal(ro.size.center(Offset.zero));
-      if (d.distance > 0.5) aim = (math.atan2(d.dy, d.dx) * (360 / math.pi)).roundToDouble() * math.pi / 360;
-    }
+    final aim = o.cursorLight ? _aimAt(_scope?.pointer.value) : -math.pi / 2;
+    _drawnAim = aim;
+    _drawnLit = o.cursorLight;
 
     // The colours: clear glass's line and outline (dark glass may have its own).
     final color = _shownColor;
@@ -888,6 +989,9 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
         (o.frostEdge ?? 1) == 1 &&
         !_hasDroplet &&
         _buds.isEmpty;
+    // Painted from a picture of the page (GlassPaintedBackground), the frost is the picture blurred:
+    // no pass beneath.
+    final painted = glassPictureOf(context) != null;
     final lens = GlassLens(
       width: w + 2 * padX,
       height: h + padTop + padBottom,
@@ -963,7 +1067,7 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        if (preBlur)
+        if (preBlur && !painted)
           Positioned.fromRect(
             rect: Rect.fromCenter(center: Offset(w / 2, h / 2), width: 2 * bw, height: 2 * bh),
             child: clipGlass(
@@ -987,7 +1091,8 @@ class _GlassLayerState extends State<GlassLayer> with SingleTickerProviderStateM
           top: -padTop,
           width: w + 2 * padX,
           height: h + padTop + padBottom,
-          child: GlassCanvas(program: program, lens: lens, cohesive: widget.swell),
+          // With a frost pass beneath, the glass must read the frosted picture, not the group's.
+          child: GlassCanvas(program: program, lens: lens, cohesive: widget.swell, shareBackdrop: !preBlur, frost: preBlur ? _blur : 0),
         ),
       ],
     );
