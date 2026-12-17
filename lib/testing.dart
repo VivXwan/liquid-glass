@@ -21,6 +21,8 @@
 library;
 
 import 'package:flutter/material.dart';
+// flutter_test is a dev dependency: this library is for tests only, and an app's tests have it.
+// ignore: depend_on_referenced_packages
 import 'package:flutter_test/flutter_test.dart';
 
 import 'liquid_glass_ui.dart';

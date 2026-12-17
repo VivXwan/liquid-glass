@@ -10,11 +10,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # For lib/testing.dart only (imported by tests, never by an app's code).
-  flutter_test:
-    sdk: flutter
 
 dev_dependencies:
+  # Also imported by lib/testing.dart, which only tests import: an app's tests bring their own
+  # flutter_test (every Flutter app has it in dev_dependencies), so the app itself never does.
+  flutter_test:
+    sdk: flutter
   flutter_lints: ^6.0.0
 
 flutter:
