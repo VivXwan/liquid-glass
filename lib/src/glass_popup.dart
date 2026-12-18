@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/gestures.dart' show kPrimaryButton;
+import 'package:flutter/gestures.dart' show GestureBinding, kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -480,6 +480,7 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
   void dispose() {
     widget.controller.removeListener(_changed);
     _scope?.pointer.removeListener(_wake);
+    _unfollowBarrierPress();
     _ticker.dispose();
     _ownFocus?.dispose();
     _surfaceFocus.dispose();
@@ -1323,9 +1324,40 @@ class _GlassPopupState extends State<GlassPopup> with SingleTickerProviderStateM
         _shineHeld = true;
         _pressed = true;
         _pointer = e.pointer;
+        // This press was hit on the barrier, not on the control's listener, and the barrier goes
+        // as the popup shuts: nothing in the tree hears its up or cancel. Follow the pointer
+        // itself, or [_pointer] stays set and the control takes no press again.
+        _followBarrierPress(e.pointer);
       }
     }
     widget.controller.close();
+  }
+
+  /// A press that shut the popup on the control, followed until it is let go.
+  int? _barrierPointer;
+
+  void _followBarrierPress(int pointer) {
+    _unfollowBarrierPress();
+    _barrierPointer = pointer;
+    GestureBinding.instance.pointerRouter.addRoute(pointer, _onBarrierPress);
+  }
+
+  void _unfollowBarrierPress() {
+    final p = _barrierPointer;
+    if (p == null) return;
+    _barrierPointer = null;
+    GestureBinding.instance.pointerRouter.removeRoute(p, _onBarrierPress);
+  }
+
+  void _onBarrierPress(PointerEvent e) {
+    if (e is! PointerUpEvent && e is! PointerCancelEvent) return;
+    _unfollowBarrierPress();
+    if (!mounted || e.pointer != _pointer) return;
+    // Let go: the control is free again. It stays shut; the press only shut it.
+    _pointer = null;
+    _pressed = false;
+    _shineHeld = false;
+    _wake();
   }
 
   void _pick(Offset global) {

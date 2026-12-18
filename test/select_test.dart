@@ -153,6 +153,19 @@ void main() {
     expect(seen, isEmpty);
   });
 
+  testWidgets('a second press on the button shuts it, and the button opens again on the next press', (tester) async {
+    await tester.pumpWidget(_Select(seen: []));
+    for (var round = 0; round < 3; round++) {
+      await tester.tapAt(_trigger(tester).center);
+      await tester.pumpAndSettle();
+      expect(_motion(tester).showing, isTrue, reason: 'round $round: opens');
+      // The press that shuts it lands on the barrier over the button.
+      await tester.tapAt(_trigger(tester).center);
+      await tester.pumpAndSettle();
+      expect(_motion(tester).showing, isFalse, reason: 'round $round: shuts and stays shut');
+    }
+  });
+
   testWidgets('from the keyboard it opens and shuts at once: arrows move, Enter chooses, Escape shuts', (tester) async {
     final seen = <String>[];
     await tester.pumpWidget(_Select(seen: seen));
